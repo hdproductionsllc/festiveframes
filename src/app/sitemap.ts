@@ -16,7 +16,7 @@ import { isBuilderOpen } from "@/data/school-pilot";
 const LAST_MODIFIED: Record<string, string> = {
   // The root serves the /school landing (next.config rewrites it), so this is
   // that page's date.
-  "/": "2026-09-23",
+  "/": "2026-11-29",
   "/america-250-license-plate-frame": "2026-09-12",
   "/patriotic-license-plate-frame": "2026-09-12",
   "/veteran-license-plate-frame": "2026-09-12",
@@ -79,7 +79,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       .filter((k) => k.status === "verified" && isBuilderOpen(k.slug))
       .map((k) => ({
         url: `${SITE_URL}/s/${k.slug}`,
-        lastModified: lastModified("/"),
         changeFrequency: "weekly" as const,
         priority: 0.8,
       })),

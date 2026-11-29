@@ -532,3 +532,12 @@
 .msf-lede + .msf-ctas {
   margin-top: 28px;
 }
+
+/* A concise booster proposition beside the finder, without making families
+   scroll through a second hero before getting to their school. */
+.msf-pilot-note {
+  color: #f6f3ec;
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 12px auto 0;
+}

@@ -42,10 +42,8 @@ export const metadata: Metadata = {
   title: {
     absolute: "Custom School Spirit License Plate Frames | MySchoolFrame",
   },
-  // 143 chars. The old 189-char version led with the graduate-plate sentence and
-  // was cut off before it said what the product is.
   description:
-    "A custom school license plate frame in your school's colors, with badges for their sport, band or club. Free to design, made in St. Louis, USA.",
+    "Design a school spirit license plate frame in your school’s colors. Add sports, band or club badges. St. Louis PTOs and booster clubs can request a demo.",
   // Canonical is the ROOT, not /school: next.config rewrites "/" on the
   // myschoolframe hosts to this page, so the root is the URL that serves this
   // content and the one we want indexed. SITE_URL is also the root layout's
@@ -54,7 +52,13 @@ export const metadata: Metadata = {
   // The root layout sets siteName to the holiday storefront's brand entity, which
   // is right for that product and wrong here: this page IS myschoolframe.com,
   // and every share of it carried the other brand's name under the card.
-  openGraph: { siteName: "MySchoolFrame" },
+  openGraph: {
+    siteName: "MySchoolFrame",
+    title: "Custom School Spirit License Plate Frames | MySchoolFrame",
+    description: "Custom school frames for families. A made-to-order fundraiser option for St. Louis PTOs and booster clubs.",
+    url: SITE_URL,
+    type: "website",
+  },
 };
 
 // Structured data. Product+Offer earns merchant snippets with zero reviews;
@@ -63,6 +67,8 @@ export const metadata: Metadata = {
 // fully deprecated May 2026; the Q&A below stays for readers and AI answers.
 // Price mirrors the live builder's buy button (schema price must match what
 // the product page displays).
+const MARQUETTE_DEMO_URL = "https://youtu.be/7Q1utHlXN3I";
+
 const STRUCTURED_DATA = {
   "@context": "https://schema.org",
   "@graph": [
@@ -82,7 +88,7 @@ const STRUCTURED_DATA = {
       "@type": "Product",
       name: "Custom School Spirit License Plate Frame",
       description:
-        "A personalized license plate frame in your school's colors with badge tiles for your student's sports, band, clubs, and achievements. Designed by you in an online builder, UV-printed and assembled in St. Louis, USA. A set donation from every frame goes back to the school.",
+        "A personalized license plate frame in your school's colors with badge tiles for your student's sports, band, clubs, and achievements. Designed by you in an online builder, UV-printed and assembled in St. Louis, USA.",
       image: "https://www.myschoolframe.com/school/opengraph-image",
       brand: { "@type": "Brand", name: "MySchoolFrame" },
       // No Offer/price on purpose. The price is owner-confirmed ($24.95, see
@@ -154,7 +160,7 @@ const STEPS = [
   {
     n: "1",
     title: "Find your school",
-    body: "Their frame opens already in your school's colors, on your phone or computer.",
+    body: "Open the builder on a phone or computer and start with your school’s colors.",
   },
   {
     n: "2",
@@ -247,7 +253,7 @@ const ANSWERS = [
   },
   {
     q: "How much does the school actually get?",
-    a: "A set dollar amount from every frame, rather than a percentage of profit after costs, so your booster club can see exactly what a season of frames earned.",
+    a: "For an approved fundraiser, we agree on a dollar amount per eligible paid frame, the beneficiary and the payout schedule with your group in writing before you share your link.",
   },
   {
     q: "Is there a minimum order for our school?",
@@ -255,7 +261,13 @@ const ANSWERS = [
   },
   {
     q: "What does our booster club have to do?",
-    a: "Just approve the design and share the link with your families. We take care of the printing and shipping, and if anything goes wrong with an order, we sort it out directly with the parent.",
+    a: "Start with a short demo. If the group wants to move forward, we agree on fundraising terms and get written permission for any school marks. Then your group shares one school-specific link or QR code. We handle production, shipping and order support.",
+  },
+  {
+    q: "Does sending a design place an order?",
+    a: SCHOOL_CHECKOUT_OPEN
+      ? "No. Sending a design starts a conversation. The separate checkout step places the order."
+      : "No. Sending your design is free and does not charge you. We’ll follow up with ordering details before anything is printed.",
   },
   {
     q: "Which activities have badges?",
@@ -319,14 +331,17 @@ export default function MySchoolFramePage() {
           <FindMySchool schools={FIND_SCHOOLS} tone="dark" national={FIND_NATIONAL} />
         </div>
 
-        {/* No "Find your school" button here: the finder is directly above,
-            so the button only scrolled to what the parent was already looking
-            at. The arrow is held to its last word so it never wraps alone. */}
         <div className="msf-ctas">
           <a href="#fundraise" className="msf-btn msf-btn-ghost">
-            Raising money for your <span style={{ whiteSpace: "nowrap" }}>school? →</span>
+            For PTOs and booster clubs
+          </a>
+          <a href={MARQUETTE_DEMO_URL} className="msf-btn msf-btn-ghost">
+            Watch the Marquette demo
           </a>
         </div>
+        <p className="msf-pilot-note">
+          One link for families. No upfront inventory for your group.
+        </p>
         <p className="msf-trust">
           Free to design. {NOTHING_PRINTS_UNTIL_YES} UV-printed and
           assembled in St.&nbsp;Louis, USA.
@@ -464,51 +479,40 @@ export default function MySchoolFramePage() {
         </dl>
       </section>
 
-      {/* ── Fundraising ──
-          A deliberate change of audience: everything above speaks to a parent,
-          this speaks to the PTO or booster club. The eyebrow says so, and the
-          section leads with the three facts that sell it — parents order
-          directly, the school buys no inventory, the club earns a fixed amount
-          per frame. No figure: school surfaces carry no price until checkout
-          opens (no-school-pricing.test.ts). */}
       <section id="fundraise" className="msf-band msf-band-navy">
         <p className="msf-eyebrow">For PTOs and booster clubs</p>
-        <h2>A fundraiser with nothing to buy and nothing to run</h2>
-        <ul className="msf-booster">
-          <li>
-            <strong>Parents order directly.</strong> Families design their own
-            frame and deal with us, and we print and ship it straight to their
-            door.
-          </li>
-          <li>
-            <strong>The school buys no inventory.</strong> Every frame is
-            printed after it&apos;s ordered, so there&apos;s no minimum, nothing
-            up front and nothing left over.
-          </li>
-          <li>
-            <strong>Your club earns a fixed amount on every frame.</strong> A
-            set dollar amount, not a percentage after costs, with the total sent
-            to you in writing at each payout
-            {SCHOOL_CHECKOUT_OPEN
-              ? " and a club page that keeps a running total."
-              : "."}
-          </li>
-          <li>
-            <strong>Your school&apos;s marks stay yours.</strong> We only put
-            your school&apos;s own logos and mascot art on frames with your
-            written permission.
-          </li>
-        </ul>
+        <h2>A school fundraiser without the inventory</h2>
         <p className="msf-lede">
-          Interested? Tell us your school and booster club, and we&apos;ll show
-          you how it would work.
+          Families design frames for their own student, team or club.
+          Your group shares one school-specific link or QR code.
+          We handle the frames, shipping and family questions.
         </p>
+        <ol className="msf-booster">
+          <li>
+            <strong>1. See a sample.</strong> Watch our Marquette concept
+            demo or ask us to bring a frame to your group in the St. Louis area.
+            The demo is an example, not a school endorsement.
+          </li>
+          <li>
+            <strong>2. Agree on the terms.</strong> Before launch, we confirm
+            the beneficiary, amount per eligible paid frame and payout timing
+            in writing. We use school logos in a program only with written permission.
+          </li>
+          <li>
+            <strong>3. Share one link.</strong> Families design their own frames
+            and work directly with us. Your group doesn&apos;t buy stock, collect
+            payments or hand out orders.
+          </li>
+        </ol>
         <div className="msf-ctas">
           <a
             className="msf-btn msf-btn-brass"
             href={`mailto:${SCHOOL_CONTACT_EMAIL}?subject=School%20fundraiser%20%E2%80%94%20MySchoolFrame`}
           >
-            Talk to us about a fundraiser
+            Request a fundraiser demo
+          </a>
+          <a href={MARQUETTE_DEMO_URL} className="msf-btn msf-btn-ghost">
+            Watch the Marquette demo
           </a>
         </div>
       </section>

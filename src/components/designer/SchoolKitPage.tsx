@@ -138,6 +138,11 @@ export function SchoolKitPage({
             {/* The school's story. On a phone it waits at the foot of the builder
                 (SchoolDesigner reads the same kit), because up here its three lines
                 were what kept the frame off the first screen. */}
+            {kit.status === "demo" && (
+              <p className="msf-kit-line">
+                MySchoolFrame design preview. No school endorsement implied.
+              </p>
+            )}
             {w.message.map((m) => (
               <p className="msf-kit-line msf-kit-roomy" key={m.slice(0, 24)}>
                 {m}
