@@ -1,4 +1,4 @@
-import { Fredoka, Nunito, Oswald, Libre_Franklin } from "next/font/google";
+import localFont from "next/font/local";
 import "./sticker.css";
 
 // Route-group layout for the redesigned homepage ("/"). The sticker design is a
@@ -10,16 +10,16 @@ import "./sticker.css";
 // Display: Fredoka (rounded, chunky) for headings, buttons, prices, stats.
 // Body/UI: Nunito. Both self-hosted at build time via next/font (no layout
 // shift, no external request), exposed as CSS variables the sticker theme reads.
-const fredoka = Fredoka({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const fredoka = localFont({
+  src: "../../../public/fonts/fredoka-latin.woff2",
+  weight: "400 700",
   display: "swap",
   variable: "--font-fredoka",
 });
 
-const nunito = Nunito({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+const nunito = localFont({
+  src: "../../../public/fonts/nunito-latin.woff2",
+  weight: "400 800",
   display: "swap",
   variable: "--font-nunito",
 });
@@ -30,16 +30,16 @@ const nunito = Nunito({
 // `--font-mkt-display` / `--font-mkt-body`, so this is a group that genuinely
 // paints them. In the root layout the same two faces were preloaded on every
 // route in the app, school builders included, which paint neither.
-const displayFont = Oswald({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const displayFont = localFont({
+  src: "../../../public/fonts/oswald-latin.woff2",
+  weight: "400 700",
   display: "swap",
   variable: "--font-display-marketing",
 });
 
-const bodyFont = Libre_Franklin({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const bodyFont = localFont({
+  src: "../../../public/fonts/libre-franklin-latin.woff2",
+  weight: "400 700",
   display: "swap",
   variable: "--font-body-marketing",
 });

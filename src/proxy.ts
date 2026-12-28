@@ -60,6 +60,7 @@ const RULES: Record<string, Rule> = {
   // Staff sign-in: sends an email to an allowlisted address. A person asks for a
   // link once or twice; a script guessing addresses gets nowhere and is slowed.
   "/api/admin/login": { windowMs: 10 * 60_000, max: 5, maxBytes: 4 * 1024 },
+  "/api/portal/login": { windowMs: 10 * 60_000, max: 6, maxBytes: 4 * 1024 },
   // Funnel beacons ("opened the builder", "did something in it"): two per page
   // view at most; this only stops a script from inflating the numbers.
   "/api/t": { windowMs: 10 * 60_000, max: 60, maxBytes: 1024 },
@@ -95,6 +96,12 @@ function overLimit(key: string, rule: Rule, now: number): boolean {
 }
 
 export function proxy(req: NextRequest): NextResponse {
+  // Dedicated synthetic preview never exposes storefront/contact/checkout or other provider routes.
+  if (process.env.MSF_DASHBOARD_PREVIEW === "true") {
+    const path = req.nextUrl.pathname;
+    if (path === "/") return NextResponse.redirect(new URL("/portal",req.url));
+    if (!(path === "/portal" || path.startsWith("/portal/") || path.startsWith("/api/portal/") || path === "/robots.txt")) return new NextResponse(null,{status:404});
+  }
   const rule = RULES[req.nextUrl.pathname];
   if (!rule || req.method !== "POST") return NextResponse.next();
 
@@ -120,6 +127,7 @@ export function proxy(req: NextRequest): NextResponse {
 
 export const config = {
   matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|apple-icon.png|icon.svg).*)",
     "/api/cartoonize",
     "/api/pet-caption",
     "/api/lab/pet-submit",
@@ -132,6 +140,7 @@ export const config = {
     "/api/school/brand-asset",
     "/api/school/request",
     "/api/admin/login",
+    "/api/portal/login",
     "/api/t",
     "/api/save-design",
     "/api/order/draft",
