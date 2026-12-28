@@ -25,6 +25,7 @@ export async function requestToken(input:unknown):Promise<{email:string;token:st
  await portalPool().query("INSERT INTO msf_portal_tokens(digest,email,purpose,expires_at) VALUES($1,$2,'login',now()+interval '15 minutes')",[digest(token),email]);
  return {email,token};
 }
+export async function loginTokenAvailable(token:unknown):Promise<boolean>{if(!valid(token))return false;const q=await portalPool().query("SELECT EXISTS(SELECT 1 FROM msf_portal_tokens WHERE digest=$1 AND purpose='login' AND used_at IS NULL AND expires_at>now()) AS ok",[digest(token)]);return q.rows[0]?.ok===true;}
 export async function exchange(token:unknown):Promise<string|null>{
  if(!valid(token))return null;
  const session=randomBytes(32).toString("base64url");

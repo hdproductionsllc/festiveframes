@@ -57,14 +57,16 @@ const nextConfig: NextConfig = {
   // longer submitted to Google. While the shop was open, /buy (the retired kit
   // page) went permanently to the builder.
   async redirects() {
+    const portalRedirect = { source: "/portal/:path*", has: [{type: "host" as const, value:"myschoolframe.com"}], destination:"https://www.myschoolframe.com/portal/:path*", permanent:false };
     if (!HOLIDAY_SHOP_OPEN) {
-      return Object.entries(HOLIDAY_ONLY_PATHS).map(([source, destination]) => ({
+      return [portalRedirect, ...Object.entries(HOLIDAY_ONLY_PATHS).map(([source, destination]) => ({
         source,
         destination,
         permanent: false,
-      }));
+      }))];
     }
     return [
+      portalRedirect,
       {
         source: "/buy",
         destination: "/build",
