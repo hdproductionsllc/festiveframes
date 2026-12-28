@@ -6,6 +6,7 @@ describe("interactive fictional transparency reports",()=>{
   expect(visibleOrders(stateFor("school",{school:"B"})).length).toBe(9);
   expect(visibleOrders(stateFor("school",{school:"B",q:"DEMO-PARCEL-A-001"}))).toEqual([]);
   expect(visibleOrders(stateFor("family",{school:"B"})).map(o=>o.id)).toEqual(["DEMO-A-1001","DEMO-A-1007"]);
+  expect(visibleOrders(stateFor("family",{q:"$5.00"})).length).toBe(2);
   expect(visiblePayouts(stateFor("family",{}))).toEqual([]);
   expect(visiblePayouts(stateFor("school",{school:"B"})).every(p=>p.school==="A")).toBe(true);
  });
