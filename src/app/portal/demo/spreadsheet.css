@@ -69,3 +69,21 @@
 .sheet-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:640px){.sheet-workspace{gap:10px}.sheet-topbar{gap:7px;padding-bottom:9px}.sheet-topbar h1{font-size:20px}.sheet-demo-notice{padding:7px 8px;font-size:11px;line-height:1.35;gap:3px}.sheet-demo-notice span{min-width:0;flex-basis:100%}.sheet-tabs a{padding:6px 4px;font-size:11px;min-height:37px}.sheet-context h2{font-size:17px}.sheet-context p:not(.sheet-kicker){font-size:11px}.sheet-panel-head{padding:8px 9px}.sheet-panel-head p{font-size:11px}.sheet-table th,.sheet-table td{padding:7px 8px}.sheet-mini{grid-template-columns:1fr}.sheet-mini>div{border-right:0;border-bottom:1px solid #d5ddd6}.sheet-mini>div:last-child{border-bottom:0}}
 .sheet-mobile-hint{display:none}@media(max-width:1023px){.sheet-mobile-hint{display:block;padding:4px 9px;font-size:10px;font-weight:650;color:#365647;background:#f3f7f3;border-bottom:1px solid #d5ddd6}}
+
+/* Accessible sortable headers and compact filter/report controls. */
+.sheet-sort{display:flex;gap:6px;align-items:center;justify-content:space-between;color:inherit;text-decoration:none;min-height:22px}
+.sheet-sort:hover{text-decoration:underline;color:#fff}
+.sheet-sort-active{font-size:10px;color:#b9f0c5}.sheet-sort-idle{font-size:11px;color:#c2d6c8}
+.sheet-table thead th[aria-sort="ascending"],.sheet-table thead th[aria-sort="descending"]{background:#174b35}
+.sheet-table .sheet-num .sheet-sort{justify-content:flex-end}
+.sheet-filter-form{display:flex;gap:8px;align-items:end;flex-wrap:wrap;padding:10px 12px;background:#eef2ee;border-bottom:1px solid #c7d0c9}
+.sheet-filter-form label{display:flex;flex-direction:column;gap:4px;color:#354c40;font-size:11px;font-weight:700;min-width:0}
+.sheet-filter-form input,.sheet-filter-form select{background:#fff;color:#17232a;border:1px solid #a8b9ae;padding:6px 8px;min-height:34px;border-radius:2px;max-width:100%;font:inherit}
+.sheet-search{flex:1;min-width:165px!important}
+.sheet-filter-buttons{display:flex;gap:5px;flex-wrap:wrap}
+.sheet-primary{background:#21583f;color:white;border-color:#21583f;cursor:pointer}.sheet-primary:hover{background:#174b35;color:white}
+.sheet-workspace button:focus-visible,.sheet-workspace input:focus-visible,.sheet-workspace select:focus-visible{outline:2px solid #2368af;outline-offset:2px}
+.sheet-report{min-width:930px}.sheet-report .sheet-button{white-space:nowrap}
+.sheet-period-form{align-items:end}
+.sheet-panel[id]{scroll-margin-top:16px}
+@media(max-width:640px){.sheet-filter-form{display:grid;grid-template-columns:1fr 1fr;padding:8px;gap:7px}.sheet-filter-form label{width:100%}.sheet-search{grid-column:1/-1;min-width:0!important}.sheet-filter-buttons{grid-column:1/-1}.sheet-filter-form input,.sheet-filter-form select{font-size:16px;width:100%}.sheet-filter-form .sheet-button{min-height:40px}.sheet-filter-form.sheet-period-form{grid-template-columns:minmax(0,1fr) auto}.sheet-sort{min-height:28px}}

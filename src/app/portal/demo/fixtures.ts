@@ -36,7 +36,7 @@ export function payoutAmount(id:string){return orders.filter(o=>o.payout===id).r
 export function totals(school:"A"|"B"){
   const ledger=orders.filter(o=>o.school===school);
   const earned=ledger.reduce((sum,o)=>sum+credit(o),0);
-  const settled=payouts.filter(p=>p.school===school&&p.settled).reduce((sum,p)=>sum+payoutAmount(p.id),0);
+  const settled=payouts.filter(p=>p.school===school&&p.settled).reduce((sum,p)=>sum+(p.bankCents??0),0);
   const reserved=payouts.filter(p=>p.school===school&&!p.settled).reduce((sum,p)=>sum+payoutAmount(p.id),0);
   return {earned,settled,reserved,net:earned-settled-reserved,held:payouts.some(p=>p.school===school&&p.status==="discrepancy"),orders:ledger.length};
 }
