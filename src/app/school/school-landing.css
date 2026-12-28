@@ -541,3 +541,52 @@
   line-height: 1.5;
   margin: 12px auto 0;
 }
+
+/* Interchangeable panel story: a real geometry diagram and two purchase stages. */
+.msf-panel-story { text-align: center; }
+.msf-panel-kicker {
+  margin: 0 auto 12px;
+  color: #72521d;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.msf-panel-story .msf-lede { max-width: 670px; }
+.msf-panel-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 34px auto 18px;
+}
+.msf-panel-card {
+  margin: 0;
+  background: #fff;
+  border: 1px solid #e0d5c2;
+  border-radius: 18px;
+  padding: clamp(20px, 3vw, 34px);
+  text-align: left;
+  box-shadow: 0 12px 30px rgba(27,42,74,.07);
+}
+.msf-panel-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto 18px;
+}
+.msf-panel-step {
+  display: block;
+  color: #74521c;
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: .11em;
+  margin-bottom: 8px;
+}
+.msf-panel-card h3 { color: var(--navy); font-size: clamp(25px, 3vw, 32px); }
+.msf-panel-card p { color: var(--dim); margin: 12px 0 0; font-size: 16px; }
+.msf-panel-story > .msf-panel-note { font-size: 14px; max-width: 680px; color: var(--dim); margin: 24px auto; }
+.msf-panel-story .msf-ctas { margin-top: 26px; }
+@media (max-width: 700px) {
+  .msf-panel-cards { grid-template-columns: 1fr; gap: 16px; margin-top: 24px; }
+}
