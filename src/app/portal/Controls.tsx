@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-export function Login(){
- const [message,setMessage]=useState("");const [link,setLink]=useState("");
- async function submit(form:FormData){setMessage("Requesting link…");try{const r=await fetch("/api/portal/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:form.get("email")})});const j=await r.json();setMessage(j.message||j.error);setLink(j.testLink||"");}catch{setMessage("Sign-in unavailable.");}}
- return <form action={submit} className="max-w-md rounded-xl bg-white p-8 shadow"><h1 className="text-2xl font-bold mb-4">MySchoolFrame account</h1><p className="mb-4">Use the email address associated with your order, school or staff account.</p><label className="block">Email<input name="email" type="email" required className="block border p-3 rounded w-full mb-4"/></label><button className="rounded bg-slate-900 p-3 text-white">Email sign-in link</button><p className="mt-3" role="status">{message}</p>{link&&<a className="underline" href={link}>Local test sign-in link</a>}</form>;
+export function Login({invalid=false}:{invalid?:boolean}){
+ const [message,setMessage]=useState("");const [link,setLink]=useState("");const [sent,setSent]=useState(false);
+ async function submit(form:FormData){setMessage("Requesting link…");try{const r=await fetch("/api/portal/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:form.get("email")})});const j=await r.json();setMessage(j.message||j.error);setSent(r.ok);setLink(j.testLink||"");}catch{setMessage("Sign-in unavailable.");}}
+ return <form action={submit} className="max-w-md rounded-xl bg-white p-8 shadow"><h1 className="text-2xl font-bold mb-4">MySchoolFrame account</h1><p className="mb-4">Use the email address associated with your order, school or staff account.</p>{invalid&&!sent&&<p role="alert" className="bg-amber-50 border border-amber-300 p-3 rounded mb-4">This sign-in link is expired or has already been used. Request a new link below and open only the newest email.</p>}<label className="block">Email<input name="email" type="email" required className="block border p-3 rounded w-full mb-4"/></label><button className="rounded bg-slate-900 p-3 text-white">Email sign-in link</button><p className="mt-3" role="status">{message}</p>{sent&&<p className="text-sm mt-3">Open the newest MySchoolFrame sign-in email, then tap Sign in. Each link expires in 15 minutes and can be used only once.</p>}{link&&<a className="underline" href={link}>Local test sign-in link</a>}</form>;
 }
 type Field={key:string;label:string;type?:string;value?:string};
 export function ActionForm({kind,fields,base,label}:{kind:string;fields:Field[];base:Record<string,string>;label:string}){
