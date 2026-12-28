@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { actorFor, COOKIE } from "@/lib/dashboard/auth";
 import { portalEnabled } from "@/lib/dashboard/db";
 import { allowedView, campaigns, orders, payouts, credit, payoutAmount, totals, stages, reportCSV, type DemoOrder, type View } from "./fixtures";
@@ -65,7 +65,8 @@ function Report({school}:{school:"A"|"B"}){
 export default async function Demo({searchParams}:{searchParams:Promise<{view?:string}>}){
  if(!portalEnabled())notFound();
  const a=await actorFor((await cookies()).get(COOKIE)?.value);
- if(!a?.operatorId)notFound();
+ if(!a)redirect("/portal?demo=1");
+ if(!a.operatorId)return <section className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><p className={overline}>MySchoolFrame</p><h1 className="mt-2 text-2xl font-bold">This presentation is restricted</h1><p className="mt-3">This account does not have permission to open the private presentation. You can return to your own dashboard.</p><a href="/portal" className="mt-5 inline-flex rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Back to my dashboard</a></section>;
  const view=allowedView((await searchParams).view);
  return <div className="space-y-6">
   <header className="flex flex-wrap justify-between items-center gap-3"><div><p className={overline}>MySchoolFrame · private operator access</p><h1 className="text-3xl md:text-4xl font-bold tracking-tight">Transparency demo workspace</h1></div><a href="/portal" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-100">← Back to live dashboard</a></header>
