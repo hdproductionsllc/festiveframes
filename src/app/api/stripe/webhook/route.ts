@@ -17,6 +17,9 @@ import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { fulfillOrder, fulfillCart, type FulfillResult } from "@/lib/order/fulfill";
 import { fulfillSchoolOrder, type SchoolFulfillResult } from "@/lib/order/fulfill-school";
+import { recordProcessorFact } from "@/lib/dashboard/processor";
+import { portalActionsEnabled } from "@/lib/dashboard/db";
+const msfProcessorEventsEnabled=()=>portalActionsEnabled()&&process.env.MSF_DASHBOARD_PAYMENT_EVENTS_ENABLED === "true";
 import { markSchoolOrderRefunded } from "@/lib/school-designs/orders";
 
 export const runtime = "nodejs";
@@ -58,9 +61,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   if (event.type === "charge.refunded") {
-    return handleRefund(stripe, event.data.object as Stripe.Charge);
+    return handleRefund(stripe, event.data.object as Stripe.Charge, event);
   }
 
+  if (msfProcessorEventsEnabled() && (event.type === "charge.dispute.created" || event.type === "charge.dispute.closed")) { return handleDispute(stripe,event); }
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
     const metadata = session.metadata ?? {};
@@ -205,9 +209,9 @@ function redeliver(): NextResponse {
  *
  * Needs `charge.refunded` ticked on the webhook endpoint in the Stripe dashboard.
  */
-async function handleRefund(stripe: Stripe, charge: Stripe.Charge): Promise<NextResponse> {
+async function handleRefund(stripe: Stripe, charge: Stripe.Charge, event: Stripe.Event): Promise<NextResponse> {
   const ok = NextResponse.json({ received: true }, { status: 200 });
-  if (!charge.refunded) {
+  if (!charge.refunded && !msfProcessorEventsEnabled()) {
     console.log(`[stripe-webhook] charge ${charge.id} partly refunded; the school ledger is unchanged.`);
     return ok;
   }
@@ -230,6 +234,8 @@ async function handleRefund(stripe: Stripe, charge: Stripe.Charge): Promise<Next
   // the refund before the purchase (review 2026-09-25, #7). A storage failure asks
   // Stripe to redeliver; the mark is idempotent.
   try {
+    if(msfProcessorEventsEnabled()) await recordProcessorFact(metadata.orderId,event.id,charge.refunded?"full_refund":"partial_refund",charge.amount_refunded,event.created);
+    if(!charge.refunded)return ok;
     const marked = await markSchoolOrderRefunded(metadata.orderId);
     console.log(
       marked
@@ -241,4 +247,17 @@ async function handleRefund(stripe: Stripe, charge: Stripe.Charge): Promise<Next
     return redeliver();
   }
   return ok;
+}
+
+async function handleDispute(stripe:Stripe,event:Stripe.Event):Promise<NextResponse>{
+ const d=event.data.object as Stripe.Dispute;
+ const pi=typeof d.payment_intent==="string"?d.payment_intent:d.payment_intent?.id;
+ if(!pi)return NextResponse.json({received:true});
+ try{
+ const s=(await stripe.checkout.sessions.list({payment_intent:pi,limit:1})).data[0];
+ if(s?.metadata?.kind!=="school-frame"||!s.metadata.orderId)return NextResponse.json({received:true});
+ const kind=d.status==="won"?"dispute_won":d.status==="lost"?"dispute_lost":"dispute_open";
+ await recordProcessorFact(s.metadata.orderId,event.id,kind,d.amount,event.created);
+ return NextResponse.json({received:true});
+ }catch{return redeliver();}
 }

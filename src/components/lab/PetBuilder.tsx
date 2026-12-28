@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CAPTION_VOICES, type CaptionVoice } from "@/lib/pet-caption";
+import { CAPTION_VOICES, type CaptionVoice } from "@/lib/pet-caption-shared";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PET FRAME BUILDER — INTERNAL PROTOTYPE (/lab)

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Oswald, Libre_Franklin } from "next/font/google";
+import localFont from "next/font/local";
 import { SITE_URL } from "@/config/season";
 import "./globals.css";
 
@@ -26,17 +26,17 @@ import "./globals.css";
 // both groups — but with `preload: false`, so a page that paints no glyph of
 // them fetches no bytes for them. A page that does paint them fetches on CSS
 // match instead of on preload, one hop later, with `display: swap` covering it.
-const displayFont = Oswald({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const displayFont = localFont({
+  src: "../../public/fonts/oswald-latin.woff2",
+  weight: "400 700",
   display: "swap",
   preload: false,
   variable: "--font-display-marketing",
 });
 
-const bodyFont = Libre_Franklin({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const bodyFont = localFont({
+  src: "../../public/fonts/libre-franklin-latin.woff2",
+  weight: "400 700",
   display: "swap",
   preload: false,
   variable: "--font-body-marketing",

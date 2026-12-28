@@ -14,18 +14,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
-export type CaptionVoice = "funny" | "sassy" | "dramatic" | "genz";
-
-export const CAPTION_VOICES: { id: CaptionVoice; label: string }[] = [
-  { id: "funny", label: "Funny" },
-  { id: "sassy", label: "Sassy" },
-  { id: "dramatic", label: "Dramatic" },
-  { id: "genz", label: "Gen-Z" },
-];
-
-export function isCaptionVoice(v: unknown): v is CaptionVoice {
-  return v === "funny" || v === "sassy" || v === "dramatic" || v === "genz";
-}
+import type { CaptionVoice } from "./pet-caption-shared";
+export { CAPTION_VOICES, isCaptionVoice, type CaptionVoice } from "./pet-caption-shared";
 
 export type CaptionMedia = "image/jpeg" | "image/png" | "image/gif" | "image/webp";
 

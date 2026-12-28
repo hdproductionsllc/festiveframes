@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Graduate } from "next/font/google";
+import localFont from "next/font/local";
 import type { FrameConfig } from "@/lib/types";
 import type { SchoolVariantId } from "@/data/school-variants";
 import { BuilderFontsDeferred } from "@/app/BuilderFontsDeferred";
@@ -26,7 +26,7 @@ import { schoolChromeVars } from "@/lib/utils/school-chrome";
 // lost @import race does on phones (which rendered the headline in a thin-thick
 // serif that read as fat and filled-in; the frame banners were never affected
 // because the builder re-renders on font load).
-const graduate = Graduate({ weight: "400", subsets: ["latin"] });
+const graduate = localFont({ src: "../../../public/fonts/graduate.ttf", weight: "400", display: "swap" });
 
 export function SchoolKitPage({
   kit,

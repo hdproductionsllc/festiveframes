@@ -33,7 +33,7 @@ export function getPool(): PgPool {
     const { Pool } = require("pg") as typeof import("pg");
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },
+      ssl: process.env.NODE_ENV !== "production" && /^postgres(?:ql)?:\/\/[^/]*@(?:127\.0\.0\.1|localhost)(?::\d+)?\//.test(process.env.DATABASE_URL ?? "") ? false : { rejectUnauthorized: false },
     });
   }
   return pool;
