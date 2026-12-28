@@ -6,6 +6,7 @@ import { SITE_URL } from "@/config/season";
 import { SCHOOL_SHIPPING_VARIANT, schoolVariant } from "@/data/school-variants";
 import { getRenderHeightInches, getTotalWidthInches } from "@/lib/constants/frame";
 import { badgeSpots } from "@/lib/utils/snappet";
+import { panelSizeInches } from "@/lib/utils/panels";
 import { SCHOOL_CONTACT_EMAIL } from "@/content/school-contact";
 import { SCHOOL_CHECKOUT_OPEN } from "@/config/school-checkout";
 import { MSF_PRIVACY_PATH, MSF_TERMS_PATH, MSF_WARRANTY_PATH, NOTHING_PRINTS_UNTIL_YES } from "@/content/msf-pages";
@@ -43,7 +44,7 @@ export const metadata: Metadata = {
     absolute: "Custom School Spirit License Plate Frames | MySchoolFrame",
   },
   description:
-    "Design a school spirit license plate frame in your school’s colors. Add sports, band or club badges. St. Louis PTOs and booster clubs can request a demo.",
+    "Design a school spirit license plate frame with four interchangeable panels in your school colors. Add activity badges. St. Louis PTO and booster demos.",
   // Canonical is the ROOT, not /school: next.config rewrites "/" on the
   // myschoolframe hosts to this page, so the root is the URL that serves this
   // content and the one we want indexed. SITE_URL is also the root layout's
@@ -55,7 +56,7 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: "MySchoolFrame",
     title: "Custom School Spirit License Plate Frames | MySchoolFrame",
-    description: "Custom school frames for families. A made-to-order fundraiser option for St. Louis PTOs and booster clubs.",
+    description: "A custom school frame with four interchangeable panels for their activities and milestones. St. Louis PTOs and booster clubs can request a demo.",
     url: SITE_URL,
     type: "website",
   },
@@ -88,7 +89,7 @@ const STRUCTURED_DATA = {
       "@type": "Product",
       name: "Custom School Spirit License Plate Frame",
       description:
-        "A personalized license plate frame in your school's colors with badge tiles for your student's sports, band, clubs, and achievements. Designed by you in an online builder, UV-printed and assembled in St. Louis, USA.",
+        "A personalized license plate frame in your school's colors with four interchangeable panels for your student's sports, band, clubs, and achievements. UV-printed and assembled in St. Louis, USA.",
       image: "https://www.myschoolframe.com/school/opengraph-image",
       brand: { "@type": "Brand", name: "MySchoolFrame" },
       // No Offer/price on purpose. The price is owner-confirmed ($24.95, see
@@ -217,6 +218,10 @@ const ANSWERS = [
     ),
   },
   {
+    q: "Can I change the panels later?",
+    a: "The four panels are interchangeable. Your first purchase includes the base and a complete panel set; we plan to offer separate panel sets as activities or school years change." + (SCHOOL_CHECKOUT_OPEN ? "" : " Ordering isn't open yet, but you can design a first frame and submit the design for free."),
+  },
+  {
     q: "What if I change my mind while I'm designing?",
     a: "That's no problem at all. You can undo, rearrange or start over as many times as you like.",
   },
@@ -275,6 +280,63 @@ const ANSWERS = [
   },
 ];
 
+// A simplified product diagram derived from the shipping panel geometry, not
+// a photo or an invented attachment mechanism. Four panels: top, bottom and
+// two full-height side fields (each contains three printed activity badges).
+function PanelDiagram({ later = false }: { later?: boolean }) {
+  const width = getTotalWidthInches(SHIP_CONFIG);
+  const height = getRenderHeightInches(SHIP_CONFIG);
+  const side = panelSizeInches("wing-left", SHIP_CONFIG).width;
+  const top = panelSizeInches("top", SHIP_CONFIG).height;
+  // The bottom panel has a one-tile body plus the tab extending into the opening.
+  const bottom = SHIP_CONFIG.tileSizeInches;
+  const inner = width - 2 * side;
+  const tab = SHIP_CONFIG.bottomTab!;
+  const center = width / 2;
+  const gap = later ? 0.42 : 0.55;
+  const leftBadges = later ? ["orchestra", "robotics", "art"] : ["orchestra", "football", "yearbook"];
+  const rightBadges = later ? ["soccer", "marching-band", "basketball"] : ["soccer", "science", "drama"];
+  const panelFill = "#1b2a4a";
+  const bottomPath = `M ${side} ${height - bottom}
+    H ${center - tab.baseInches / 2}
+    L ${center - tab.topInches / 2} ${height - bottom - tab.riseInches}
+    H ${center + tab.topInches / 2}
+    L ${center + tab.baseInches / 2} ${height - bottom}
+    H ${width - side} V ${height} H ${side} Z`;
+  return (
+    <svg viewBox={`-0.8 -0.8 ${width + 1.6} ${height + 1.6}`} role="img"
+      aria-label={later ? "Four separate replacement panels: top, bottom, left and right, with new activities." : "A schematic base silhouette behind four original interchangeable panels, shown apart for clarity."}
+      className="msf-panel-diagram">
+      {!later && <path d={`M 0 0 H ${width} V ${height} H 0 Z M ${side} ${top} H ${width - side} V ${height - bottom} H ${side} Z`}
+        fill="#d5d9e0" fillRule="evenodd" stroke="#8a95a6" strokeDasharray=".16 .10" strokeWidth=".08" />}
+      <g transform={`translate(0 ${-gap})`}>
+        <rect x={side} y={0} width={inner} height={top} fill={panelFill} stroke="#d3a950" strokeWidth=".045" />
+        <text x={center} y={top * .68} fontSize=".39" fontWeight="700" fill="#efd18a" textAnchor="middle" letterSpacing=".055">YOUR SCHOOL</text>
+      </g>
+      <g transform={`translate(${-gap} 0)`}>
+        <rect width={side} height={height} fill={panelFill} stroke="#d3a950" strokeWidth=".045" />
+        {leftBadges.map((name, i) => (
+          <image key={name} href={`/_next/image?url=${encodeURIComponent(`/tiles/high-school/${name}.png`)}&w=128&q=75`} x=".13" y={i * height / 3 + .13}
+            width={side - .26} height={height / 3 - .26} preserveAspectRatio="xMidYMid meet" />
+        ))}
+      </g>
+      <g transform={`translate(${gap} 0)`}>
+        <rect x={width - side} width={side} height={height} fill={panelFill} stroke="#d3a950" strokeWidth=".045" />
+        {rightBadges.map((name, i) => (
+          <image key={name} href={`/_next/image?url=${encodeURIComponent(`/tiles/high-school/${name}.png`)}&w=128&q=75`} x={width - side + .13} y={i * height / 3 + .13}
+            width={side - .26} height={height / 3 - .26} preserveAspectRatio="xMidYMid meet" />
+        ))}
+      </g>
+      <g transform={`translate(0 ${gap})`}>
+        <path d={bottomPath} fill={panelFill} stroke="#d3a950" strokeWidth=".045" />
+        <text x={center} y={height - bottom - .22} fontSize=".36" fontWeight="700" fill="#efd18a" textAnchor="middle">CLASS OF 2029</text>
+        <text x={center} y={height - .22} fontSize=".38" fontWeight="700" fill="#efd18a" textAnchor="middle" letterSpacing=".045">{later ? "SENIOR YEAR" : "PROUD PARENT"}</text>
+      </g>
+      {!later && <text x={center} y={height / 2} fontSize=".49" fill="#596477" textAnchor="middle" letterSpacing=".035">BASE (SCHEMATIC)</text>}
+    </svg>
+  );
+}
+
 // The St. Louis pilot (data/school-pilot.ts), or every authored kit once the national
 // search reopens. Demo kits are included: a demo page is exactly what a parent
 // from that school should land on, and `noindex` keeps it out of search.
@@ -318,8 +380,8 @@ export default function MySchoolFramePage() {
           Their school. Their class year. The things they actually did there.
         </p>
         <p className="msf-name-moment">
-          Choose their activities, number, year and school colors, then see the
-          frame come together before you order.
+          Choose their activities, number, year and school colors. Four
+          interchangeable panels are designed to change as their story does.
         </p>
         {/* The first thing a parent arriving from a group chat can act on. They
             know one fact — the name of their school — and everything the page
@@ -364,6 +426,32 @@ export default function MySchoolFramePage() {
           Orchestra, science, theater, band, yearbook, soccer —{" "}
           {ACTIVITY_COUNT_LABEL} activities.
         </p>
+      </section>
+
+      <section className="msf-band msf-band-paper msf-panel-story" aria-labelledby="msf-panel-story-title">
+        <p className="msf-panel-kicker">One frame. Four interchangeable panels.</p>
+        <h2 id="msf-panel-story-title">Keep the frame. Change the story.</h2>
+        <p className="msf-lede">They grow, find new interests and celebrate new milestones. Their frame can change with them.</p>
+        <div className="msf-panel-cards">
+          <figure className="msf-panel-card">
+            <PanelDiagram />
+            <figcaption>
+              <span className="msf-panel-step">First purchase</span>
+              <h3>Base frame + four panels</h3>
+              <p>Your first purchase includes the base and a complete set of four personalized panels.</p>
+            </figcaption>
+          </figure>
+          <figure className="msf-panel-card">
+            <PanelDiagram later />
+            <figcaption>
+              <span className="msf-panel-step">Planned for later</span>
+              <h3>New panels. Same base.</h3>
+              <p>When activities or school years change, a new set of panels will let you keep the frame you already have.</p>
+            </figcaption>
+          </figure>
+        </div>
+        <p className="msf-panel-note">Schematic illustration of panel layout, not attachment detail. {!SCHOOL_CHECKOUT_OPEN && "Ordering isn’t open yet. You can create and submit a first-frame design for free."}</p>
+        <div className="msf-ctas"><a href="#find-my-school" className="msf-btn msf-btn-brass">Find your school</a></div>
       </section>
 
       {/* ── How it works ── */}
