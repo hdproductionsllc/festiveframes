@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "art:fit": "node scripts/art-fit.mjs"
+    "art:fit": "node scripts/art-fit.mjs",
+    "release:staging": "node qa/release-contract/run.mjs",
+    "release:provider-pause:fixture": "node --test qa/provider-contract/pause-contract.test.mjs",
+    "release:provider-pause:route": "vitest run --config qa/provider-contract/vitest.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",

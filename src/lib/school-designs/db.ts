@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import type { Pool as PgPool } from "pg";
+import { strictPgPoolOptions } from "@/lib/pg-pool-options";
 
 export type StorageMode = "db" | "memory" | "unavailable";
 
@@ -31,10 +32,7 @@ export function getPool(): PgPool {
   if (!pool) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Pool } = require("pg") as typeof import("pg");
-    pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.NODE_ENV !== "production" && /^postgres(?:ql)?:\/\/[^/]*@(?:127\.0\.0\.1|localhost)(?::\d+)?\//.test(process.env.DATABASE_URL ?? "") ? false : { rejectUnauthorized: false },
-    });
+    pool = new Pool(strictPgPoolOptions(process.env.DATABASE_URL));
   }
   return pool;
 }
@@ -172,6 +170,7 @@ export function ensureSchema(): Promise<void> {
       // kept apart from `donation_cents`: that is a share of our price, this is the
       // parent's own money passed through. Both are fixed at checkout.
       await p.query(`ALTER TABLE school_orders ADD COLUMN IF NOT EXISTS gift_cents integer NOT NULL DEFAULT 0`);
+      await p.query(`ALTER TABLE school_orders ADD COLUMN IF NOT EXISTS controlled_test boolean NOT NULL DEFAULT false`);
       // THE FUNNEL (lib/school-designs/funnel): anonymous events, our own database,
       // nothing personal — a random per-browser id, the school, the QR placement.
       await p.query(`

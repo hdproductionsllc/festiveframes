@@ -1,0 +1,55 @@
+name: MSF staging release contract
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staging-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:18.6-trixie
+        env:
+          POSTGRES_USER: msf_test
+          POSTGRES_PASSWORD: msf_fixture_only
+          POSTGRES_DB: msf_release_test
+        ports:
+          - "127.0.0.1:55439:5432"
+        options: >-
+          --health-cmd "pg_isready -U msf_test -d msf_release_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      MSF_RELEASE_DATABASE_URL: postgresql://msf_test:msf_fixture_only@127.0.0.1:55439/msf_release_test
+      MSF_RELEASE_PORT: 8831
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify exact checked-out candidate
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Bootstrap disposable trusted PostgreSQL TLS fixture
+        env:
+          MSF_RELEASE_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash qa/release-contract/ci-tls-bootstrap.sh
+      - name: Check browser installation
+        run: |
+          chrome="$(command -v google-chrome)"
+          test -x "$chrome"
+          echo "MSF_RELEASE_CHROME=$chrome" >> "$GITHUB_ENV"
+      - name: Run fixture-only release contract
+        run: npm run release:staging
+      - name: Retain redacted candidate evidence summary even if gate red
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msf-release-evidence-${{ github.sha }}
+          path: qa/release-evidence/**/public-release-summary.json
+          if-no-files-found: error

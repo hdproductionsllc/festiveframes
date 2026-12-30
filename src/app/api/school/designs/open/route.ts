@@ -11,6 +11,8 @@
 // is a plain 404 — no hint about which part was wrong. Rate limited in proxy.ts.
 // ─────────────────────────────────────────────────────────────
 
+import {currentLivePilot,isPilotDesign} from "@/lib/live-pilot/store";
+import {PILOT_SCHOOL} from "@/lib/live-pilot/policy";
 import { NextResponse } from "next/server";
 import { isWellFormedToken, openSchoolDesign } from "@/lib/school-designs/store";
 
@@ -28,6 +30,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: "That link isn't one of ours." }, { status: 404 });
   }
   const opened = await openSchoolDesign(token);
+  if(opened?.school===PILOT_SCHOOL){const invite=await currentLivePilot();if(!invite||!await isPilotDesign(opened.id,invite.id,opened.revision))return NextResponse.json({ok:false,error:"Not found."},{status:404});}
   if (!opened) {
     return NextResponse.json({ ok: false, error: "We couldn't find that design." }, { status: 404 });
   }

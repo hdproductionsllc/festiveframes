@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type Stripe from "stripe";
+// Stored-session binding is independently tested with actual Postgres; legacy memory fixtures exercise fulfillment internals.
+vi.mock("@/lib/school-designs/checkout-intent",()=>({matchesSchoolCheckoutSession:async()=>true}));
 
 // fulfillSchoolOrder end to end against the in-memory stores, with Resend replaced
 // by a fake that returns the REAL v6 shape (`{ data, error }`, never a throw) and
@@ -38,7 +40,7 @@ import {
   createSchoolOrder,
   markSchoolOrderRefunded,
   recordSchoolOrderPayment,
-  schoolTotals,
+  paidSchoolTotals,
 } from "@/lib/school-designs/orders";
 
 const PNG_A = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
@@ -234,7 +236,7 @@ describe("fulfillSchoolOrder", () => {
   });
 
   it("the school's total is summed from its orders: paid counts, $0 and refunded do not", async () => {
-    const before = (await schoolTotals("ladue-rams")).raisedCents;
+    const before = (await paidSchoolTotals("ladue-rams")).raisedCents;
     const paid = await paidOrder();
     await fulfillSchoolOrder(paid.session);
     const free = await paidOrder({ session: { payment_status: "no_payment_required", amount_total: 0 } });
@@ -242,29 +244,29 @@ describe("fulfillSchoolOrder", () => {
     const back = await paidOrder();
     await fulfillSchoolOrder(back.session);
     await markSchoolOrderRefunded(back.order.orderId);
-    expect((await schoolTotals("ladue-rams")).raisedCents - before).toBe(500);
+    expect((await paidSchoolTotals("ladue-rams")).raisedCents - before).toBe(500);
   });
 
   it("a parent's gift counts toward the school in full, and leaves with a refund", async () => {
-    const before = await schoolTotals("ladue-rams");
+    const before = await paidSchoolTotals("ladue-rams");
     const kept = await paidOrder({ giftCents: 1000 });
     await fulfillSchoolOrder(kept.session);
     const back = await paidOrder({ giftCents: 2500 });
     await fulfillSchoolOrder(back.session);
     await markSchoolOrderRefunded(back.order.orderId);
-    const after = await schoolTotals("ladue-rams");
+    const after = await paidSchoolTotals("ladue-rams");
     expect(after.raisedCents - before.raisedCents).toBe(500 + 1000);
     expect(after.giftsCents - before.giftsCents).toBe(1000);
   });
 
   it("the gift is credited as chosen even when a promotion code shaved the total", async () => {
-    const before = await schoolTotals("ladue-rams");
+    const before = await paidSchoolTotals("ladue-rams");
     const { session } = await paidOrder({
       giftCents: 1000,
       session: { amount_total: 2000, total_details: { amount_discount: 1995, amount_shipping: 500, amount_tax: 0 } },
     });
     await fulfillSchoolOrder(session);
-    expect((await schoolTotals("ladue-rams")).raisedCents - before.raisedCents).toBe(1500);
+    expect((await paidSchoolTotals("ladue-rams")).raisedCents - before.raisedCents).toBe(1500);
   });
 
   it("Bill's email and the parent's receipt both name the gift", async () => {

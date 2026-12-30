@@ -15,6 +15,9 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
 import { getStripe } from "@/lib/stripe";
+import { PILOT_KIND } from "@/lib/live-pilot/policy";
+import { settleLivePilot } from "@/lib/live-pilot/settle";
+import { stripeLiveMode, matchesSchoolCheckoutSession } from "@/lib/school-designs/checkout-intent";
 import { fulfillOrder, fulfillCart, type FulfillResult } from "@/lib/order/fulfill";
 import { fulfillSchoolOrder, type SchoolFulfillResult } from "@/lib/order/fulfill-school";
 import { recordProcessorFact } from "@/lib/dashboard/processor";
@@ -60,6 +63,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
+  const mode=stripeLiveMode();
+  if(mode===null||event.livemode!==mode)return NextResponse.json({error:"Processor mode mismatch"},{status:400});
   if (event.type === "charge.refunded") {
     return handleRefund(stripe, event.data.object as Stripe.Charge, event);
   }
@@ -68,6 +73,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
     const metadata = session.metadata ?? {};
+    // Separate controlled pilot: never fall through to ordinary fulfillment.
+    if(metadata.kind===PILOT_KIND){
+      try{return await settleLivePilot(stripe,session)?NextResponse.json({received:true}):redeliver();}
+      catch{return redeliver();}
+    }
 
     // This Stripe account is SHARED with Still Beside Me (stillbesideme.com),
     // and Stripe fans every checkout.session.completed out to BOTH sites'
@@ -88,7 +98,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     // Only fulfill PAID sessions. `completed` ≈ paid for US card checkout, but an
     // async/delayed or failed payment can emit `completed` while unpaid — never
     // produce a free order. (The /thanks relay enforces the same gate.)
-    if (session.payment_status === "unpaid") {
+    if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
       console.warn(`[stripe-webhook] session ${session.id} completed but UNPAID; skipping fulfillment.`);
       return NextResponse.json({ received: true }, { status: 200 });
     }
@@ -106,6 +116,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         const full = await stripe.checkout.sessions.retrieve(session.id, {
           expand: ["collected_information.shipping_details"],
         });
+        if(full.livemode!==mode||full.id!==session.id||full.payment_status!=="paid"&&full.payment_status!=="no_payment_required"||!await matchesSchoolCheckoutSession(full))return redeliver();
         const result = await fulfillSchoolOrder(full);
         console.log(`[stripe-webhook] school order ${metadata.orderId} via webhook: ${result}`);
         if (!schoolSettled(result)) return redeliver();
@@ -234,6 +245,7 @@ async function handleRefund(stripe: Stripe, charge: Stripe.Charge, event: Stripe
   // the refund before the purchase (review 2026-09-25, #7). A storage failure asks
   // Stripe to redeliver; the mark is idempotent.
   try {
+    if(!session||!await matchesSchoolCheckoutSession(session))return redeliver();
     if(msfProcessorEventsEnabled()) await recordProcessorFact(metadata.orderId,event.id,charge.refunded?"full_refund":"partial_refund",charge.amount_refunded,event.created);
     if(!charge.refunded)return ok;
     const marked = await markSchoolOrderRefunded(metadata.orderId);
@@ -256,6 +268,7 @@ async function handleDispute(stripe:Stripe,event:Stripe.Event):Promise<NextRespo
  try{
  const s=(await stripe.checkout.sessions.list({payment_intent:pi,limit:1})).data[0];
  if(s?.metadata?.kind!=="school-frame"||!s.metadata.orderId)return NextResponse.json({received:true});
+ if(!await matchesSchoolCheckoutSession(s))return redeliver();
  const kind=d.status==="won"?"dispute_won":d.status==="lost"?"dispute_lost":"dispute_open";
  await recordProcessorFact(s.metadata.orderId,event.id,kind,d.amount,event.created);
  return NextResponse.json({received:true});

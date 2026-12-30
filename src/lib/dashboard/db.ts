@@ -1,14 +1,11 @@
 import { Pool, type PoolClient } from "pg";
+import { strictPgPoolOptions } from "@/lib/pg-pool-options";
 let pool: Pool | undefined;
 export function portalActionsEnabled() { return portalEnabled() && process.env.MSF_DASHBOARD_PREVIEW !== "true" && process.env.MSF_DASHBOARD_ACTIONS_ENABLED === "true" && process.env.MSF_DASHBOARD_FINANCE_ENABLED === "true"; }
 export function portalEnabled() { return process.env.MSF_DASHBOARDS_ENABLED === "true" && !!process.env.DATABASE_URL; }
 export function portalPool(): Pool {
  if (!portalEnabled()) throw new Error("Dashboard unavailable");
- const url = new URL(process.env.DATABASE_URL!);
- const local = ["127.0.0.1","localhost","::1"].includes(url.hostname);
- const localDev=local && process.env.NODE_ENV !== "production";
- if (!localDev) url.searchParams.set("sslmode","verify-full");
- if (!pool) pool = new Pool({connectionString: url.toString(), ssl: localDev ? false : {rejectUnauthorized: true}});
+ if (!pool) pool = new Pool(strictPgPoolOptions(process.env.DATABASE_URL));
  return pool;
 }
 export async function tx<T>(fn: (client:PoolClient)=>Promise<T>):Promise<T>{

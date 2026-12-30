@@ -14,6 +14,8 @@ import { composeEufyPrintSheetsServer } from "@/lib/utils/eufy-print-server";
 import { EUFY_JIG_3X12, jigGeometryTag } from "@/config/eufy-jig";
 import type { PartsList } from "@/lib/order/parts-list";
 
+import { PILOT_KIND } from "@/lib/live-pilot/policy";
+
 export type FulfillResult = "sent" | "already" | "no-payload" | "failed";
 
 /**
@@ -110,6 +112,7 @@ export async function fulfillOrder(
   session: Stripe.Checkout.Session,
   payload?: { parts: PartsList; artifacts: OrderArtifacts },
 ): Promise<FulfillResult> {
+  if(session.metadata?.kind===PILOT_KIND)return "failed";
   // Always load the draft — even when the trusted client payload is present — so
   // we have the SAVED design JSON to render the eufy print sheet from (the client
   // payload carries parts + artifacts, but not the design).
@@ -175,6 +178,7 @@ export async function fulfillCart(
   cartId: string,
   session: Stripe.Checkout.Session,
 ): Promise<FulfillResult> {
+  if(session.metadata?.kind===PILOT_KIND)return "failed";
   const customerEmail = session.customer_details?.email ?? null;
 
   const cart = await getCartDraft(cartId);

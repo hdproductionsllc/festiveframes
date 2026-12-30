@@ -25,7 +25,7 @@ import { saveSchoolDesign, type DesignContact, type SavedDesignRef } from "./sto
 import { coerceStudent, type StudentInput, type StudentRef } from "./people";
 import { coerceTrack, type Track } from "./funnel";
 
-const DATA_URL_RE = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/;
+import {parseImageDataUrl} from "./image-data-url";
 
 // Decoded-byte ceiling per image. A full-frame 300-DPI PNG is a few MB; this
 // leaves headroom while refusing anything abusive. The proxy (src/proxy.ts) caps
@@ -155,15 +155,22 @@ const refuse = (status: number, error: string, extra: Record<string, unknown> = 
 });
 
 /** Check a builder's body. Contact is the SEND route's business, not this one's. */
-export function checkSubmission(body: unknown): SubmissionCheck {
+import {INTERNAL_PILOT_KIT,INTERNAL_PILOT_SLUG} from "@/data/internal-pilot-kit";
+export function checkSubmission(body: unknown, allowInternal=false): SubmissionCheck {
   const b = (body ?? {}) as Record<string, unknown>;
 
   // ── The print image (type + size). ──
-  if (typeof b.printPng !== "string" || !DATA_URL_RE.test(b.printPng)) {
+  if (typeof b.printPng !== "string" || !parseImageDataUrl(b.printPng)) {
     return refuse(400, "A valid print image (PNG/JPEG) is required.");
   }
   if (base64Bytes(b.printPng.slice(b.printPng.indexOf(",") + 1)) > MAX_IMAGE_BYTES) {
     return refuse(413, "Print image is too large.");
+  }
+  // A MIME label is not an image. Inspect the signature before storing even a free design.
+  const imageHeader = Buffer.from(b.printPng.slice(b.printPng.indexOf(",")+1,b.printPng.indexOf(",")+33),"base64");
+  const png = b.printPng.startsWith("data:image/png;");
+  if (png ? !imageHeader.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : !imageHeader.subarray(0,3).equals(Buffer.from([255,216,255]))) {
+    return refuse(400,"Print image bytes do not match its format.");
   }
 
   // ── The design name, and the school it is for. The slug is folded into the
@@ -172,6 +179,7 @@ export function checkSubmission(body: unknown): SubmissionCheck {
     return refuse(400, "Invalid design name.");
   }
   const schoolSlug = typeof b.school === "string" && /^[a-z0-9-]{1,60}$/.test(b.school) ? b.school : null;
+  if (b.school != null && b.school !== "" && (!schoolSlug || !(allowInternal&&schoolSlug===INTERNAL_PILOT_SLUG)&&!resolveSchoolKit(schoolSlug))) return refuse(400, "Unknown school.");
   const name = `${schoolSlug ? `[${schoolSlug}] ` : ""}${b.designName.trim() || "Untitled"}`;
 
   // ── THE SQUARE RULE. The builder cannot seat a non-square badge, so a parts list
@@ -189,7 +197,7 @@ export function checkSubmission(body: unknown): SubmissionCheck {
     for (const p of b.panels.slice(0, 8)) {
       const rec = (p ?? {}) as Record<string, unknown>;
       const url = rec.dataUrl;
-      if (typeof url !== "string" || !DATA_URL_RE.test(url)) continue;
+      if (typeof url !== "string" || !parseImageDataUrl(url)) continue;
       if (base64Bytes(url.slice(url.indexOf(",") + 1)) > MAX_IMAGE_BYTES) {
         return refuse(413, "A panel image is too large.");
       }
@@ -204,7 +212,7 @@ export function checkSubmission(body: unknown): SubmissionCheck {
   if (Array.isArray(b.originals)) {
     for (const o of b.originals.slice(0, MAX_ORIGINALS)) {
       const rec = (o ?? {}) as Record<string, unknown>;
-      if (typeof rec.fullResId !== "string" || typeof rec.dataUrl !== "string" || !DATA_URL_RE.test(rec.dataUrl)) continue;
+      if (typeof rec.fullResId !== "string" || typeof rec.dataUrl !== "string" || !parseImageDataUrl(rec.dataUrl)) continue;
       if (base64Bytes(rec.dataUrl.slice(rec.dataUrl.indexOf(",") + 1)) > MAX_IMAGE_BYTES) {
         return refuse(413, "An uploaded photo is too large.");
       }
@@ -220,7 +228,7 @@ export function checkSubmission(body: unknown): SubmissionCheck {
     value: {
       name,
       schoolSlug,
-      kit: schoolSlug ? resolveSchoolKit(schoolSlug) : undefined,
+      kit: allowInternal&&schoolSlug===INTERNAL_PILOT_SLUG?INTERNAL_PILOT_KIT:schoolSlug ? resolveSchoolKit(schoolSlug) : undefined,
       variant,
       parts,
       overview: { name: `${safeName(name)}-OVERVIEW`, dataUrl: b.printPng },

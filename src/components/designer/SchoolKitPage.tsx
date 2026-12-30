@@ -46,6 +46,7 @@ export function SchoolKitPage({
    *  the server's own config (`designLinkEmailAvailable`, lib/email-msf). */
   offerLinkEmail = false,
   /** Who may Buy here — the server's answer (lib/school-checkout-access). */
+  productionSendPaused=false,
   checkout,
 }: {
   kit: SchoolKit;
@@ -55,6 +56,7 @@ export function SchoolKitPage({
   brandScan?: { slug: string; heading?: string; blurb?: React.ReactNode };
   operatorTools?: boolean;
   offerLinkEmail?: boolean;
+  productionSendPaused?: boolean;
   checkout?: SchoolCheckoutAccess;
 }) {
   const w = kit.welcome;
@@ -83,6 +85,7 @@ export function SchoolKitPage({
         brandScan={brandScan}
         operatorTools={operatorTools}
         offerLinkEmail={offerLinkEmail}
+        productionSendPaused={productionSendPaused}
         checkout={checkout}
         hero={w ? (
           <section className="msf-kit-hero">

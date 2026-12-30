@@ -1,3 +1,4 @@
+import {PILOT_SCHOOL,validPlacement} from "@/lib/live-pilot/policy";
 // ─────────────────────────────────────────────────────────────
 // THE FUNNEL — "of the parents who scanned, how many bought?" (2026-09-27).
 //
@@ -74,7 +75,7 @@ export async function recordEvent(e: {
   orderId?: string | null;
 }): Promise<void> {
   try {
-    if (!FUNNEL_STEPS.includes(e.kind)) return;
+    if (e.school===PILOT_SCHOOL||validPlacement(e.placement)||!FUNNEL_STEPS.includes(e.kind)) return;
     const row: EventRow = {
       at: Date.now(),
       kind: e.kind,

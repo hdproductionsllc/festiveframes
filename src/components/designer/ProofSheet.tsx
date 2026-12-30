@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { PROOF_APPROVAL_STATEMENT } from "@/content/proof-approval";
+import { PROOF_APPROVAL_STATEMENT, PILOT_PROOF_APPROVAL_STATEMENT } from "@/content/proof-approval";
 import { coerceSchoolGiftCents, formatUsd, schoolGift } from "@/config/offers";
 
 // ─── The proof, before anything is paid for ──────────────────────────────────
@@ -33,6 +33,7 @@ export function ProofSheet({
   busy,
   error,
   giftTo,
+  pilot=false,
   onApprove,
   onClose,
 }: {
@@ -47,6 +48,7 @@ export function ProofSheet({
   /** The school a gift would go to, as parents say it ("SLUH"). Null hides the
    *  gift choice — a design with no school has nobody to give to. */
   giftTo: string | null;
+  pilot?: boolean;
   /** Approve this proof and pay, with the chosen gift in cents (0 = none). */
   onApprove: (giftCents: number) => void;
   onClose: () => void;
@@ -97,7 +99,7 @@ export function ProofSheet({
           <div>
             <h2 id={titleId} className="ff-h2">Check your proof</h2>
             <p className="ff-help">
-              This is the file we print. Design <strong className="whitespace-nowrap">{code}</strong>
+              {pilot?"TEST proof only; will not be printed.":"This is the file we print."} Design <strong className="whitespace-nowrap">{code}</strong>
               {revision > 1 ? `, version ${revision}` : ""}.
             </p>
           </div>
@@ -184,7 +186,7 @@ export function ProofSheet({
           </fieldset>
         )}
 
-        <p className="text-[13px] leading-snug text-[var(--ff-ink)]">{PROOF_APPROVAL_STATEMENT}</p>
+        <p className="text-[13px] leading-snug text-[var(--ff-ink)]">{pilot?PILOT_PROOF_APPROVAL_STATEMENT:PROOF_APPROVAL_STATEMENT}</p>
 
         {error && (
           <p role="alert" className="mt-3 text-[13px] font-semibold text-[var(--ff-danger)]">
@@ -202,7 +204,7 @@ export function ProofSheet({
             disabled={busy || giftInvalid}
             className="ff-btn ff-btn-primary min-h-11 flex-[2]"
           >
-            {busy ? "One moment…" : "Approve and pay"}
+            {busy ? "One moment…" : pilot ? "Approve $0 test" : "Approve and pay"}
           </button>
         </div>
       </div>

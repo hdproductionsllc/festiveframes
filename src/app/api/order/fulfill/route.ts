@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
 import { getStripe } from "@/lib/stripe";
+import { PILOT_KIND } from "@/lib/live-pilot/policy";
 import { fulfillOrder, fulfillCart } from "@/lib/order/fulfill";
 import { fulfillSchoolOrder } from "@/lib/order/fulfill-school";
 import type { PartsList } from "@/lib/order/parts-list";
@@ -59,6 +60,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Unknown session" }, { status: 400 });
   }
 
+  if(session.metadata?.kind===PILOT_KIND)return NextResponse.json({error:"Pilot order held; no production fulfillment."},{status:409});
   // Trust gate: the session must be paid before we generate anything.
   if (session.payment_status === "unpaid") {
     return NextResponse.json({ error: "Not paid" }, { status: 402 });

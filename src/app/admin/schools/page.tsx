@@ -44,8 +44,7 @@ export default async function AdminSchools({ searchParams }: { searchParams: Pro
   return (
     <AdminShell email={email} active="/admin/schools" title="Schools">
       <p className="mb-3 text-[13px] text-stone-600">
-        &ldquo;Raised&rdquo; counts paid, un-refunded orders only — a $0 coupon order credits the school nothing. It is the
-        same number the school&apos;s own page shows at /s/&lt;school&gt;/raised.
+        Paid-order provisional credits only; not earned or payable fundraising funds. Use the verified private portal and delivery ledger for reconciliation.
       </p>
       <form method="get" className="mb-4 flex flex-wrap items-center gap-2 text-[13px] text-stone-700">
         <label htmlFor="placement">QR codes for placement</label>
@@ -64,7 +63,7 @@ export default async function AdminSchools({ searchParams }: { searchParams: Pro
       {rows.length === 0 ? (
         <Empty>No school activity yet.</Empty>
       ) : (
-        <Table head={["School", "Frames sold", "Raised", "Last 30 days", "Designs sent", "Students", "Last sale", "Link + QR"]}>
+        <Table head={["School", "Frames sold", "Provisional credits", "Last 30 days", "Designs sent", "Students", "Last sale", "Link + QR"]}>
           {rows.map((r) => (
             <tr key={r.slug}>
               <td className="px-3 py-2">

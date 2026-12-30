@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { designLinkEmailAvailable } from "@/lib/email-msf";
 import { schoolCheckoutAccess } from "@/lib/school-checkout-access";
+import {INTERNAL_PILOT_KIT} from "@/data/internal-pilot-kit";
+import {currentLivePilot} from "@/lib/live-pilot/store";
+import { enabled as livePilotEnabled,PILOT_SCHOOL } from "@/lib/live-pilot/policy";
+import { schoolCampaignOpen } from "@/lib/school-designs/checkout-intent";
 import { notFound, redirect } from "next/navigation";
 // Same three-layer stylesheet stack as /lab/school, same order, same reasons —
 // see that page's header comments. The builder is ONE engine; this route only
@@ -12,7 +16,7 @@ import { SchoolKitPage } from "@/components/designer/SchoolKitPage";
 import { SCHOOL_SHIPPING_VARIANT } from "@/data/school-variants";
 import type { SchoolKit } from "@/data/school-kits";
 import { resolveSchoolSlug, type SchoolResolution } from "@/data/school-resolve";
-import { isBuilderOpen } from "@/data/school-pilot";
+import { isBuilderOpen, isPilotAssetReady } from "@/data/school-pilot";
 import { SchoolNotReady } from "@/components/school/SchoolNotReady";
 import { getCachedBrand } from "@/lib/school-brand/cache";
 import { assignSurfaces } from "@/lib/school-brand/apply-brand";
@@ -51,6 +55,7 @@ export async function generateMetadata(
   { params }: { params: Promise<{ slug: string }> },
 ): Promise<Metadata> {
   const { slug } = await params;
+  if(slug===PILOT_SCHOOL)return {title:{absolute:"Internal checkout test"},robots:{index:false,follow:false}};
   const r = resolveSchoolSlug(slug);
   if (r.kind === "missing") return { title: { absolute: "MySchoolFrame" } };
   // A redirect is about to happen; the crawler that follows it gets the authored
@@ -140,6 +145,10 @@ export default async function SchoolKitBuilderPage(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
+  if(slug===PILOT_SCHOOL){
+    if(!await currentLivePilot())notFound();
+    return <SchoolKitPage kit={INTERNAL_PILOT_KIT} variant={SCHOOL_SHIPPING_VARIANT} offerLinkEmail={false} productionSendPaused={true} checkout="staff" banner={<p role="status">Private nonfundraising no-charge test. No school affiliation. No printing or shipping.</p>}/>;
+  }
   const r = resolveSchoolSlug(slug);
   if (r.kind === "missing") notFound();
   // The school has a researched page already; this slug is its other name.
@@ -172,12 +181,15 @@ export default async function SchoolKitBuilderPage(
   //
   // GEOMETRY IS NOT PER-SCHOOL and a thin kit changes nothing about that: all
   // 29,467 of them render on SCHOOL_SHIPPING_VARIANT, exactly as the 27 do.
+  const access=livePilotEnabled()&&kit.slug!==PILOT_SCHOOL?"closed":await schoolCheckoutAccess();
   return (
     <SchoolKitPage
       kit={kit}
+      banner={!isPilotAssetReady(kit.slug) ? <p className="msf-fineprint" role="status">Design preview only. This mockup uses a generic sample plate; checkout is not available for this school.</p> : undefined}
       variant={SCHOOL_SHIPPING_VARIANT}
       offerLinkEmail={designLinkEmailAvailable()}
-      checkout={await schoolCheckoutAccess()}
+      productionSendPaused={livePilotEnabled()}
+      checkout={access!=="closed" && await schoolCampaignOpen(kit.slug) ? access : "closed"}
       brandScan={
         r.kind === "roster"
           ? {

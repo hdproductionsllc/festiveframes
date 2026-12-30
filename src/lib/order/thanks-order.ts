@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { getKit } from "@/config/kits";
 import { getStripe } from "@/lib/stripe";
+import { PILOT_KIND } from "@/lib/live-pilot/policy";
 
 // ─── The order a thanks page may speak about ─────────────────────────────────
 //
@@ -20,6 +21,7 @@ export interface OrderView {
   /** A MySchoolFrame order at all — with or without a school slug (/lab/school
    *  sends none). Decides which brand's follow-up the page shows. */
   schoolFrame: boolean;
+  controlledPilot?: boolean;
   /** Raw values for the analytics `purchase` event (primitives only). */
   analytics: {
     kitIds: string;
@@ -83,6 +85,7 @@ export function buildOrderView(session: Stripe.Checkout.Session): OrderView {
     selection,
     school,
     schoolFrame: metadata.kind === "school-frame",
+    ...(metadata.pilotOrderId?{controlledPilot:true}:{}),
     analytics,
   };
 }
@@ -100,6 +103,7 @@ export async function getOrderView(sessionId: string): Promise<OrderView | null>
     // completes as `no_payment_required`; anything else (including "unpaid" and
     // any status added later) is not ours to confirm.
     if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") return null;
+    if(session.metadata?.kind===PILOT_KIND)return null;
     return buildOrderView(session);
   } catch {
     // Missing key, bad id, or network failure: fall back to generic.

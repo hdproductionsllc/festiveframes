@@ -54,7 +54,7 @@ describe("school surfaces carry no price", () => {
     expect(FILES.length).toBeGreaterThan(5);
   });
 
-  it.each(FILES.map((f) => [path.relative(ROOT, f), f] as const))(
+  it.each(FILES.map((f) => [path.relative(ROOT, f).split(path.sep).join("/"), f] as const))(
     "%s shows no dollar figure",
     (_rel, file) => {
       const src = readFileSync(file, "utf8");

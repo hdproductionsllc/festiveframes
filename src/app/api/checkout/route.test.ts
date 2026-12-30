@@ -20,6 +20,19 @@ const SQUARE_DRAFT = {
   },
   artifacts: {},
 };
+// Existing in-memory unit tests cover request, prices and metadata; actual DB campaign/intent/proof
+// behavior is independently exercised by qa/release-contract/db.spec.ts.
+vi.mock("@/lib/school-designs/purchase-proof",()=>({validPurchaseProof:async()=>true}));
+vi.mock("@/lib/school-designs/checkout-intent",()=>({
+ schoolCampaignOpen:async(school:string|null)=>!!school,
+ SchoolCheckoutBlocked:class extends Error {},
+ bindSchoolCheckoutSession:async()=>{},
+ reserveSchoolCheckout:async(input:{rev:{designId:string;n:number;proof:{sha256:string};school:string|null};donationCents:number;giftCents:number;anonId:string|null;placement:string|null})=>{
+  const {createSchoolOrder}=await import("@/lib/school-designs/orders");
+  const order=await createSchoolOrder({designId:input.rev.designId,revision:input.rev.n,proofSha256:input.rev.proof.sha256,school:input.rev.school,donationCents:input.donationCents,giftCents:input.giftCents,anonId:input.anonId,placement:input.placement});
+  return {orderId:order.orderId,sessionUrl:null,idempotencyKey:"fixture:"+order.orderId};
+ }
+}));
 const getDraft = vi.fn();
 vi.mock("@/lib/order/store", () => ({
   getDraft: (...a: unknown[]) => getDraft(...a),
