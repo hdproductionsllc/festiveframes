@@ -52,7 +52,7 @@ test("unchanged approved checkout returns hosted URL, fixed current product line
   const [args,options]=state.create.mock.calls[0];
   expect(options.idempotencyKey).toBe("fixture-order-key");
   expect(args.allow_promotion_codes).toBe(true);
-  expect(args.line_items.map((l:any)=>l.price_data.unit_amount)).toEqual([2495,500,500]);
+  expect(args.line_items.map((l:{price_data:{unit_amount:number}})=>l.price_data.unit_amount)).toEqual([2495,500,500]);
   expect(args.line_items[0].price_data.product).toBe("msf_frame");expect(args.line_items[1].price_data.product).toBe("msf_shipping");
   expect(args.line_items[2].price_data).not.toHaveProperty("product");expect(args.line_items[2].price_data.product_data.name).toMatch(/^Gift to /);
   expect(args.metadata).toMatchObject({school:"marquette-mustangs",giftCents:"500",donationCents:"500"});
