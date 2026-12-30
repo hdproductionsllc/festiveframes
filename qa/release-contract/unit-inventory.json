@@ -4,8 +4,8 @@
     "sha256": "e3c69f3860b74f1ad2f8cc84a39e44cbb051aa0612624a5e315cc32441005170"
   },
   "src/app/school-no-festive.test.ts": {
-    "count": 85,
-    "sha256": "1ad7cb6ff845a679c847b3e0b1d3731248b9f397831a31286af7003c03aa48b1"
+    "count": 87,
+    "sha256": "e110f673b6a5fc629673ae00d4f88fab8bdcff751b91f32c0586765b89c04519"
   },
   "src/app/self-hosted-fonts.test.ts": {
     "count": 8,
@@ -132,8 +132,8 @@
     "sha256": "3d902838ebebe6a2a149bd8f6a851d4285fafa5560b7b2945258d116dace88e8"
   },
   "src/app/school/no-school-pricing.test.ts": {
-    "count": 26,
-    "sha256": "5e482c67d96daef4e3bb38cdae30b4e9dfbfa3ad7cf597fd81bb7d1b2de9803c"
+    "count": 28,
+    "sha256": "98a0161dad2d0a1e70780dc7dfb444b0461c51eba3f42c38885f1dec25fd328a"
   },
   "src/app/school/school-badges.test.ts": {
     "count": 9,

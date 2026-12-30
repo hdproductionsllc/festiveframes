@@ -147,7 +147,7 @@ export default async function SchoolKitBuilderPage(
   const { slug } = await params;
   if(slug===PILOT_SCHOOL){
     if(!await currentLivePilot())notFound();
-    return <SchoolKitPage kit={INTERNAL_PILOT_KIT} variant={SCHOOL_SHIPPING_VARIANT} offerLinkEmail={false} productionSendPaused={true} checkout="staff" banner={<p role="status">Private nonfundraising $0 test. No school affiliation. No printing or shipping.</p>}/>;
+    return <SchoolKitPage kit={INTERNAL_PILOT_KIT} variant={SCHOOL_SHIPPING_VARIANT} offerLinkEmail={false} productionSendPaused={true} checkout="staff" banner={<p role="status">Private nonfundraising no-charge test. No school affiliation. No printing or shipping.</p>}/>;
   }
   const r = resolveSchoolSlug(slug);
   if (r.kind === "missing") notFound();

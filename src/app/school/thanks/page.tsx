@@ -55,10 +55,12 @@ export default async function MsfThanksPage({
     if(!pilot||pilot.order.session_id!==sessionId||pilot.order.ordinary_order_id!==orderId)return privateGate;
     const verified=pilot.order.status==="zero_held"&&pilot.order.stripe_amount_cents===0;
     const exception=pilot.order.status==="exception_held";
+    const verifiedTotal=verified&&typeof pilot.order.stripe_amount_cents==="number"
+      ?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(pilot.order.stripe_amount_cents/100):null;
     return <MsfPageShell eyebrow={verified?"Verified internal test":exception?"Verification exception":"Verification pending"}
-      title={verified?"Your $0 test checkout is confirmed.":exception?"Your test checkout needs review.":"Your test checkout is awaiting verification."}>
+      title={verified?"Your no-charge test checkout is confirmed.":exception?"Your test checkout needs review.":"Your test checkout is awaiting verification."}>
       <p>Internal nonfundraising test. No school agreement, school credit or payout. No manufacturing is authorized; nothing will be printed or shipped.</p>
-      {verified?<p>Verified total: $0.00. Frame $24.95; shipping $5.00; coupon -$29.95; tax $0.00. No payment was collected.</p>:exception?<p>The actual Stripe total or checkout details could not be verified. The test is held for manual review; do not retry or assume that no payment occurred.</p>:<p>Awaiting verification of the actual Stripe total. A $0 completion and receipt are not yet confirmed.</p>}
+      {verified?<p>Verified total: {verifiedTotal}. No payment was collected. Order details will be on your receipt once it is issued.</p>:exception?<p>The actual Stripe total or checkout details could not be verified. The test is held for manual review; do not retry or assume that no payment occurred.</p>:<p>Awaiting verification of the actual Stripe total. A no-charge completion and receipt are not yet confirmed.</p>}
       <p>Order reference: {orderId}</p>
       {verified?<p>Receipt status: {pilot.order.receipt_state}. Receipt provider acceptance is not proof of inbox delivery.</p>:<p>No verified receipt is available yet.</p>}
       <Link href="/portal">Return to order dashboard</Link>
