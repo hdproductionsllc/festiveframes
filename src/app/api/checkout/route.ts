@@ -17,13 +17,17 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
 import { getStripe } from "@/lib/stripe";
+import { enabled as livePilotEnabled } from "@/lib/live-pilot/policy";
+import { startLivePilot } from "@/lib/live-pilot/checkout";
 import { nonSquareBadgeRows, SCHOOL_BADGES_ARE_SQUARE, SQUARE_RULE_MESSAGE } from "@/lib/order/square-badges";
 import { offer, priceForFramesCents, MAX_CART_FRAMES, schoolOffer, schoolStripeProducts, coerceSchoolGiftCents, formatUsd, schoolGift } from "@/config/offers";
 import { schoolCheckoutAccess } from "@/lib/school-checkout-access";
 import { resolveSchoolKit } from "@/data/school-resolve";
 import { artworkOrderMetadata, coerceArtworkRights, designHasUploadedArt } from "@/lib/order/artwork-rights";
 import { getRevisionByToken } from "@/lib/school-designs/store";
-import { createSchoolOrder } from "@/lib/school-designs/orders";
+import { reserveSchoolCheckout, bindSchoolCheckoutSession, schoolCampaignOpen, SchoolCheckoutBlocked } from "@/lib/school-designs/checkout-intent";
+import { validPurchaseProof } from "@/lib/school-designs/purchase-proof";
+import { msfOrigin } from "@/lib/msf-origin";
 import { coerceTrack, recordEvent } from "@/lib/school-designs/funnel";
 import { SITE_URL, season } from "@/config/season";
 import { MSF_THANKS_PATH } from "@/content/msf-pages";
@@ -41,6 +45,22 @@ function getBaseUrl(request: Request): string {
   return request.headers.get("origin") || process.env.SITE_URL || SITE_URL;
 }
 
+/** Recheck the two checkout switches immediately before exposing a provider URL
+ * (including cached sessions). This stops delivery of a URL when a pause is
+ * observed while reservation/creation is in flight. It does not remotely expire
+ * links already issued, and cannot make the provider and DB pause atomic. */
+async function schoolCheckoutStillOpen(school: string): Promise<boolean> {
+  return (await schoolCheckoutAccess()) !== "closed" && await schoolCampaignOpen(school);
+}
+function pausedCheckoutResponse(): NextResponse {
+  return NextResponse.json({
+    error: "This school's checkout is paused. Your saved design is still available."
+  }, { status: 409 });
+}
+async function returnSchoolCheckoutUrl(school: string, url: string): Promise<NextResponse> {
+  if (!await schoolCheckoutStillOpen(school)) return pausedCheckoutResponse();
+  return NextResponse.json({ url }, { status: 200 });
+}
 function badRequest(error: string): NextResponse {
   return NextResponse.json({ error }, { status: 400 });
 }
@@ -54,6 +74,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return badRequest("Invalid request body.");
   }
 
+  if(livePilotEnabled() && (rawBody as Record<string,unknown>)?.kind==="school-frame") return startLivePilot(rawBody as Record<string,unknown>);
   // THE HOLIDAY SHOP IS CLOSED (config/holiday-shop). Only school frames may
   // start a checkout; a holiday order would take money for a frame nobody makes.
   if ((rawBody as Record<string, unknown>)?.kind !== "school-frame" && !HOLIDAY_SHOP_OPEN) {
@@ -63,6 +84,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
+  // The public checkout switch is checked before constructing any processor client.
+  if ((rawBody as Record<string, unknown>)?.kind === "school-frame" && (await schoolCheckoutAccess()) === "closed") {
+    return NextResponse.json({error:"School checkout is not open yet. Send your design instead and we will follow up."},{status:409});
+  }
   // Initialize Stripe lazily; missing key degrades gracefully.
   let stripe: Stripe;
   try {
@@ -71,7 +96,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Stripe not configured" }, { status: 500 });
   }
 
-  const baseUrl = getBaseUrl(request);
+  const baseUrl = (rawBody as Record<string, unknown>)?.kind === "school-frame" ? msfOrigin() : getBaseUrl(request);
 
   // ── Custom builder order: one made-to-order frame at the flat single price.
   // Pricing is server-authoritative (offer.singlePrice). allow_promotion_codes
@@ -156,7 +181,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         { status: 409 },
       );
     }
-    if (!rev.approval) {
+    if (!rev.approval || rev.approval.wordingVersion==="live-pilot-test-only-2026-12-30") {
       return NextResponse.json({ error: "Please check and approve your proof first." }, { status: 409 });
     }
     // The parent's optional gift: whole dollars up to the cap, and only to a
@@ -183,29 +208,27 @@ export async function POST(request: Request): Promise<NextResponse> {
       typeof parts?.designName === "string" && parts.designName.trim()
         ? parts.designName.trim().slice(0, 80)
         : "MySchoolFrame";
-    const school = rev.school ?? "";
-    let orderId: string;
+    if(!await schoolCampaignOpen(rev.school)){
+      return NextResponse.json({error:"This school campaign is not approved or is paused."},{status:409});
+    }
+    if(!await validPurchaseProof(rev)){
+      return NextResponse.json({error:"Saved print proof or required panel manifest is invalid. Please rebuild your design."},{status:400});
+    }
+    const school = rev.school!;
+    let orderId:string, idempotencyKey:string;
     try {
-      orderId = (await createSchoolOrder({
-        designId: rev.designId,
-        revision: rev.n,
-        proofSha256: rev.proof.sha256,
-        school: rev.school,
-        // Fixed on the order at checkout: it is what the school is owed for it.
-        donationCents: rev.school ? schoolOffer.schoolDonationCents : 0,
-        // The parent's gift, as chosen: credited in full whatever a code later does.
-        giftCents,
-        // Where this parent came from, carried to the "paid" step (the funnel).
-        anonId: coerceTrack(body.track)?.anonId ?? null,
-        placement: coerceTrack(body.track)?.placement ?? null,
-      })).orderId;
-      const track = coerceTrack(body.track);
-      await recordEvent({ kind: "checkout", anonId: track?.anonId, school: rev.school, placement: track?.placement, orderId });
+      const track=coerceTrack(body.track);
+      const reservation=await reserveSchoolCheckout({rev,donationCents:schoolOffer.schoolDonationCents,giftCents,priceCents:schoolOffer.schoolPrice,shippingCents:season.flatShippingCents,anonId:track?.anonId??null,placement:track?.placement??null});
+      if(reservation.sessionUrl)return await returnSchoolCheckoutUrl(school,reservation.sessionUrl);
+      orderId=reservation.orderId;idempotencyKey=reservation.idempotencyKey;
+      await recordEvent({kind:"checkout",anonId:track?.anonId,school,placement:track?.placement,orderId});
     } catch (err) {
-      console.error("[checkout] school order could not be created:", err);
-      return NextResponse.json({ error: "Could not start checkout. Please try again." }, { status: 503 });
+      if(err instanceof SchoolCheckoutBlocked)return NextResponse.json({error:err.message},{status:409});
+      console.error("[checkout] school order reservation failed:", err instanceof Error?err.message:"unknown");
+      return NextResponse.json({error:"Could not start checkout safely. Please try again."},{status:503});
     }
     try {
+      if (!await schoolCheckoutStillOpen(school)) return pausedCheckoutResponse();
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         allow_promotion_codes: true,
@@ -267,11 +290,13 @@ export async function POST(request: Request): Promise<NextResponse> {
             coerceArtworkRights(rev.artworkRights),
           ),
         },
-      });
+      }, {idempotencyKey});
       if (!session.url) {
         return NextResponse.json({ error: "Could not start checkout. Please try again." }, { status: 502 });
       }
-      return NextResponse.json({ url: session.url }, { status: 200 });
+      await bindSchoolCheckoutSession(orderId,{id:session.id,url:session.url,livemode:session.livemode});
+      // Keep the immutable provider binding even if a pause occurred mid-flight; reconciliation needs it.
+      return await returnSchoolCheckoutUrl(school,session.url);
     } catch (err) {
       console.error("[checkout] school-frame session creation failed:", err);
       return NextResponse.json({ error: "Could not start checkout. Please try again." }, { status: 502 });

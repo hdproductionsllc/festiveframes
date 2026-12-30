@@ -192,7 +192,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Football", "Journalism", "Yearbook"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Kirkwood frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/kirkwood-pioneers/sources.md). Owner's call, 2026-10-11: live on the
@@ -319,7 +319,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Lacrosse", "Basketball", "Field Hockey", "Football", "Track", "Robotics"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your MICDS frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/micds-rams/sources.md). Owner's call, 2026-10-11: live on the
@@ -350,7 +350,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Soccer", "Football", "Lacrosse", "Basketball", "Theater"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your CBC frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/cbc-cadets/sources.md). Owner's call, 2026-10-11: live on the
@@ -382,7 +382,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Hockey", "Basketball", "Volleyball", "Football", "Journalism"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your De Smet frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/de-smet-spartans/sources.md). Owner's call, 2026-10-11: live on the
@@ -414,7 +414,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Basketball", "Lacrosse", "Hockey", "Journalism"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Chaminade frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/chaminade-red-devils/sources.md). Owner's call, 2026-10-11: live on the
@@ -446,7 +446,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Volleyball", "Soccer", "Chess", "Baseball", "Hockey", "Football", "Esports"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Vianney frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/vianney-griffins/sources.md). Owner's call, 2026-10-11: live on the
@@ -478,7 +478,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Tennis", "Golf", "Soccer", "Volleyball", "Field Hockey", "Robotics", "Basketball", "Racquetball", "Dance", "Swim & Dive"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your SJA frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/st-josephs-academy-angels/sources.md). Owner's call, 2026-10-11: live on the
@@ -509,7 +509,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Theatre", "Cross Country", "Soccer", "Field Hockey", "Lacrosse", "Racquetball"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Nerinx frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/nerinx-hall-markers/sources.md). Owner's call, 2026-10-11: live on the
@@ -541,7 +541,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Racquetball", "Field Hockey", "Swim & Dive", "Soccer", "Volleyball", "Lacrosse", "Basketball", "Choir"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Cor Jesu frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/cor-jesu-academy-chargers/sources.md). Owner's call, 2026-10-11: live on the
@@ -573,7 +573,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Basketball", "Volleyball", "Soccer", "Track & Field", "Cross Country", "Swim & Dive", "Tennis", "Golf", "Robotics", "Esports"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Incarnate Word frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // NO `marks` ON PURPOSE (2026-10-11): no usable Red Knight art exists online (the
     // only copy is a 319 px MaxPreps file). GENERIC_MARKS until the school sends one.
@@ -600,7 +600,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Football", "Soccer", "Basketball", "Track & Field", "Golf", "Softball", "Marching Band", "Journalism"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Webster frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/webster-groves-statesmen/sources.md). Owner's call, 2026-10-11: live on the
@@ -640,7 +640,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Scholar Bowl", "Band", "Soccer", "Track & Field", "Football", "Field Hockey", "Swim & Dive", "Tennis", "Basketball"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Ladue frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own website (sources: MySchoolFrame Pilot
     // Kit/school-brand/ladue-rams/sources.md). Owner's call, 2026-09-24: live on the
@@ -672,7 +672,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Soccer", "Journalism", "Yearbook", "Speech & Debate", "Basketball", "Football", "Hockey", "Tennis", "Track & Field", "Orchestra"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Clayton frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/clayton-greyhounds/sources.md). Owner's call, 2026-10-11: live on the
@@ -704,7 +704,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Marching Band", "Cross Country", "Tennis", "Golf", "Soccer", "Swim & Dive", "Journalism"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Lindbergh frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/lindbergh-flyers/sources.md). Owner's call, 2026-10-11: live on the
@@ -748,7 +748,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Scholar Bowl", "Journalism", "Theatre", "Band", "Field Hockey", "Cross Country"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Parkway West frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own website (sources: MySchoolFrame Pilot
     // Kit/school-brand/parkway-west-longhorns/sources.md). Owner's call, 2026-09-24: live on the
@@ -786,7 +786,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Swim & Dive", "Speech & Debate", "Scholar Bowl", "Soccer", "Water Polo", "Basketball", "Service"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Parkway Central frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own website (sources: MySchoolFrame Pilot
     // Kit/school-brand/parkway-central-colts/sources.md). Owner's call, 2026-09-24: live on the
@@ -828,7 +828,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Volleyball", "Marching Band", "Softball", "Cross Country", "Wrestling", "Field Hockey", "Water Polo", "Service"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Lafayette frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own website (sources: MySchoolFrame Pilot
     // Kit/school-brand/lafayette-lancers/sources.md). Owner's call, 2026-09-24: live on the
@@ -875,7 +875,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Volleyball", "Marching Band", "Orchestra", "Choir", "Jazz Band", "Color Guard", "Cross Country", "Lacrosse", "Football"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Eureka frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own website (sources: MySchoolFrame Pilot
     // Kit/school-brand/eureka-wildcats/sources.md). Owner's call, 2026-09-24: live on the
@@ -916,7 +916,7 @@ const KITS: SchoolKit[] = [
       // restricted. Put it back when the art is redrawn without the wreath.
       chips: ["Hockey", "Journalism", "Band", "Robotics", "Softball", "Field Hockey", "Dance"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Marquette frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own website (sources: MySchoolFrame Pilot
     // Kit/school-brand/marquette-mustangs/sources.md). Owner's call, 2026-09-24: live on the
@@ -947,7 +947,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Football", "Field Hockey", "Baseball", "Theatre", "Dance"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Burroughs frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/john-burroughs-bombers/sources.md). Owner's call, 2026-10-11: live on the
@@ -979,7 +979,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Soccer", "Hockey", "Golf", "Lacrosse", "Robotics", "Journalism", "Yearbook"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Priory frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/saint-louis-priory-ravens/sources.md). Owner's call, 2026-10-11: live on the
@@ -1011,7 +1011,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Soccer", "Wrestling", "Dance", "Basketball", "Golf", "Yearbook"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Whitfield frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/whitfield-warriors/sources.md). Owner's call, 2026-10-11: live on the
@@ -1043,7 +1043,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Dance", "Soccer", "Marching Band", "Football", "Wrestling", "Basketball", "Baseball"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your FZ West frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/fort-zumwalt-west-jaguars/sources.md). Owner's call, 2026-10-11: live on the
@@ -1075,7 +1075,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Football", "Journalism", "Wrestling", "Theatre", "Basketball", "Soccer", "Track"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Mehlville frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/mehlville-panthers/sources.md). Owner's call, 2026-10-11: live on the
@@ -1107,7 +1107,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Water Polo", "Soccer", "Field Hockey", "Volleyball", "Softball", "Wrestling", "Swim & Dive", "Football", "Speech & Debate"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Oakville frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/oakville-tigers/sources.md). Owner's call, 2026-10-11: live on the
@@ -1139,7 +1139,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Robotics", "Marching Band", "Dance", "Color Guard", "Jazz Band", "Journalism", "Cheer", "Football", "Baseball", "Softball"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Pattonville frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // Official mark from the school's own artwork (sources: MySchoolFrame Pilot
     // Kit/school-brand/pattonville-pirates/sources.md). Owner's call, 2026-10-11: live on the
@@ -1171,7 +1171,7 @@ const KITS: SchoolKit[] = [
       ],
       chips: ["Football", "Wrestling", "Hockey", "Marching Band"],
       ordering:
-        "When you're happy with your frame, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
+        "When you're happy with your Francis Howell frame design, send it to us and we'll follow up with ordering details. Sending a design does not place an order or charge you.",
     },
     // NO `marks` ON PURPOSE (2026-10-11): the school's Viking head is visually the
     // Minnesota Vikings "Norseman" logo, recoloured. We do not print an NFL mark on a

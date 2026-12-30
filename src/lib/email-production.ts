@@ -1,3 +1,4 @@
+import {intendedPilotEmail} from "@/lib/live-pilot/policy";
 // ─────────────────────────────────────────────────────────────
 // Production + customer emails for a CUSTOM builder order.
 //
@@ -27,7 +28,7 @@ import { SITE_URL } from "@/config/season";
 import { copy } from "@/content/copy";
 import { SCHOOL_CONTACT_EMAIL } from "@/content/school-contact";
 import { MSF_WARRANTY_PATH } from "@/content/msf-pages";
-import { designLinkEmailAvailable, msfCustomerReplyTo, msfFrom, msfOrderRecipients } from "@/lib/email-msf";
+import { designLinkEmailAvailable, isMsfAddress, msfCustomerReplyTo, msfFrom, msfOrderRecipients } from "@/lib/email-msf";
 
 // Cartoon sticker palette (matches the homepage).
 const PAGE = "#fff9ec"; // warm cream page background
@@ -1040,4 +1041,18 @@ export async function sendFulfillmentFailureAlert(
   } catch (err) {
     console.error("[email-production] failure alert ALSO failed:", err);
   }
+}
+
+/** Same actual branded customer template, with held-test copy and no team recipients. */
+export async function sendControlledCustomerReceipt(o:ProductionOrderInput,authorizedEmail:string){
+ if(authorizedEmail!==intendedPilotEmail()||o.brand!=="myschoolframe"||o.amountTotalCents!==0||o.customerEmail!==authorizedEmail||!process.env.RESEND_API_KEY||!isMsfAddress(msfFrom())||!o.proof)throw Error("Controlled customer receipt not eligible");
+ const a=toAttachment(o.proof);
+ if(!a)throw Error("Controlled customer proof missing");
+ const detail="Order reference: "+o.orderId+". Frame $24.95; shipping $5.00; discount -$29.95; tax $0.00; total $0.00. Controlled internal live test. No printing, shipment, donation or payout.";
+ const html=customerHtml(o).replace("Thanks for your order — it's confirmed and headed into production.","Your controlled live checkout test is confirmed.").replace("Ship to:","Test checkout address (no shipment):").replace(MSF_THANK_YOU,"<p>"+esc(detail)+"</p>");
+ const text=customerText(o).replace("Thanks for your order — it's confirmed and headed into production. Your\nlicense-plate frame is now in our shop.","Your controlled live checkout test is confirmed.").replace("Ship to:","Test checkout address (no shipment):").replace(MSF_THANK_YOU_LINES.join("\n"),detail).replace("Your frame is covered by our one-year warranty: "+MSF_WARRANTY_URL,"No frame will be printed or shipped.");
+ await sendOrThrow(new Resend(process.env.RESEND_API_KEY),{from:senderFor("myschoolframe"),to:authorizedEmail,replyTo:msfCustomerReplyTo(),
+  subject:"Your MySchoolFrame order is confirmed - internal live test",
+  html,text,attachments:[{...a,filename:(o.orderRef??"your")+"-frame-proof.png",contentId:"proof"}]},
+  {idempotencyKey:"msf-order/"+o.orderId+"/customer"});
 }

@@ -1,3 +1,4 @@
+import {PILOT_SCHOOL,intendedPilotEmail} from "@/lib/live-pilot/policy";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { Actor } from "./auth";
@@ -31,7 +32,7 @@ type Fact={order_id:string;school_slug:string|null;customer_id:string|null;creat
 function eligible(o:Fact){return !!(o.paid_at&&o.payment_status==="paid"&&(o.amount_cents??0)>0&&!o.refunded_at&&!o.refund_fact&&o.dispute!=="dispute_open"&&o.dispute!=="dispute_lost"&&o.agreement_id&&o.delivery_id&&o.contractual_cents>0&&o.contractual_cents<=Number(o.amount_cents)&&o.ledger_cents===o.contractual_cents);}
 function stage(o:Fact){return o.refunded_at||o.refund_fact?"Refund / finance review":o.dispute==="dispute_open"||o.dispute==="dispute_lost"?"Payment dispute":!o.paid_at?"Awaiting payment":!o.agreement_id?"Agreement not linked":!o.delivery_id?"Awaiting verified delivery":eligible(o)?"Delivered / eligible":"Finance review";}
 function displayOrder(o:Fact,buyer=false){return {orderId:o.order_id,school:o.school_slug,date:o.created_at,stage:stage(o),verifiedDelivery:o.delivered_at,verificationReference:o.delivery_id,eligibleCents:eligible(o)?o.contractual_cents:0,promisedCents:o.agreement_id?o.contractual_cents:null,agreementLinked:!!o.agreement_id,...(buyer?{carrier:o.carrier,tracking:o.tracking_number}:{}),allocated:!!o.allocated_batch};}
-async function records(q:Q,where:string,args:unknown[]):Promise<Fact[]>{return (await q.query(orderFacts+" WHERE "+where+" ORDER BY o.created_at DESC",args)).rows;}
+async function records(q:Q,where:string,args:unknown[]):Promise<Fact[]>{return (await q.query(orderFacts+" WHERE ("+where+") AND NOT EXISTS(SELECT 1 FROM msf_live_pilot_orders pilot WHERE pilot.ordinary_order_id=o.order_id) ORDER BY o.created_at DESC",args)).rows;}
 async function hold(q:Q,school:string){
  // Every recorded bank disbursement remains deducted; a pending or discrepant recipient report
  // cannot release the school for another payout until independent bank evidence and review.
@@ -39,7 +40,7 @@ async function hold(q:Q,school:string){
  AND NOT EXISTS(SELECT 1 FROM msf_payout_events a
  JOIN msf_payout_events ev ON ev.id=a.confirms_id AND ev.kind='bank_evidence'
  JOIN msf_payout_events rp ON rp.id=ev.confirms_id AND rp.kind='receipt_match'
- WHERE a.batch_id=b.id AND a.kind='adjudicated_match'
+ WHERE a.batch_id=b.id AND a.kind='adjudicated_match' AND a.id=(SELECT latest.id FROM msf_payout_events latest WHERE latest.batch_id=b.id AND latest.kind IN ('adjudicated_match','adjudicated_hold') ORDER BY latest.occurred_at DESC,latest.id DESC LIMIT 1)
  AND rp.id=(SELECT id FROM msf_payout_events rr WHERE rr.batch_id=b.id AND rr.kind IN ('receipt_match','receipt_discrepancy','receipt_missing') ORDER BY occurred_at DESC,id DESC LIMIT 1)
  AND ev.id=(SELECT id FROM msf_payout_events ee WHERE ee.batch_id=b.id AND ee.kind='bank_evidence' ORDER BY occurred_at DESC,id DESC LIMIT 1))) AS held`,[school]);
  return !!r.rows[0].held;
@@ -55,13 +56,13 @@ export async function dashboard(a:Actor){
  const customer=a.customerId?(await records(p,"o.customer_id=$1",[a.customerId])).map(o=>displayOrder(o,true)):[];
  const schools=a.operatorId?(await p.query("SELECT school_slug FROM msf_school_agreements UNION SELECT school_slug FROM school_orders WHERE school_slug IS NOT NULL UNION SELECT school_slug FROM msf_portal_members WHERE role='booster' AND active=true AND school_slug IS NOT NULL ORDER BY school_slug")).rows.map(r=>r.school_slug as string):Object.keys(a.booster);
  const unassigned=a.operatorId?(await records(p,"o.school_slug IS NULL",[])).map(o=>displayOrder(o)):[];
- const schoolData=await Promise.all(schools.map(async school=>{
- const orders=await records(p,"o.school_slug=$1",[school]); const payouts=await payoutView(p,school,!!a.operatorId);
+ const schoolData=await Promise.all(schools.filter(school=>school!==PILOT_SCHOOL||!!a.operatorId&&a.email===intendedPilotEmail()).map(async school=>{
+ const orders=await records(p,"o.school_slug=$1",[school]); const pilotOrders=a.operatorId?(await p.query("SELECT o.order_id,o.created_at,o.status,o.amount_cents,o.placement,p.receipt_state,p.completed_at FROM school_orders o JOIN msf_live_pilot_orders p ON p.ordinary_order_id=o.order_id WHERE o.school_slug=$1 AND ($1<>'msf-internal-test' OR EXISTS(SELECT 1 FROM msf_live_pilot_invites i WHERE i.id=p.invite_id AND i.operator_id=$2 AND i.email=$3)) ORDER BY o.created_at DESC",[school,a.operatorId,a.email])).rows:[]; const payouts=await payoutView(p,school,!!a.operatorId);
  const earned=orders.reduce((s,o)=>s+(eligible(o)?o.contractual_cents:0),0);
  const settled=payouts.filter(b=>b.state==="settled").reduce((s,b)=>s+b.amount_cents,0);
  const allocated=payouts.filter(b=>b.state==="prepared"||b.state==="reviewed").reduce((s,b)=>s+b.amount_cents,0);
  const needsReview=orders.some(o=>!o.agreement_id||o.allocated_batch&&!eligible(o));
- return {school,reportRequests:(await p.query("SELECT period_start,created_at FROM msf_statement_requests WHERE school_slug=$1 ORDER BY period_start DESC",[school])).rows,orders:orders.map(o=>displayOrder(o)),deliveryQueue:a.operatorId?(await p.query("SELECT d.id,d.order_id,d.occurred_at,d.evidence_ref FROM msf_delivery_facts d JOIN school_orders o ON o.order_id=d.order_id WHERE o.school_slug=$1 AND d.kind='delivered' AND NOT EXISTS(SELECT 1 FROM msf_delivery_facts v WHERE v.confirms_id=d.id)",[school])).rows:[],agreements:(await p.query("SELECT id,version,donation_cents,payout_days,effective_at,approved_at FROM msf_school_agreements WHERE school_slug=$1 ORDER BY version DESC",[school])).rows,payouts,earnedCents:earned,settledCents:settled,allocatedCents:allocated,netCents:earned-settled-allocated,held:await hold(p,school)||needsReview};
+ return {school,pilotOrders,reportRequests:(await p.query("SELECT period_start,created_at FROM msf_statement_requests WHERE school_slug=$1 ORDER BY period_start DESC",[school])).rows,orders:orders.map(o=>displayOrder(o)),deliveryQueue:a.operatorId?(await p.query("SELECT d.id,d.order_id,d.occurred_at,d.evidence_ref FROM msf_delivery_facts d JOIN school_orders o ON o.order_id=d.order_id WHERE o.school_slug=$1 AND d.kind='delivered' AND NOT EXISTS(SELECT 1 FROM msf_delivery_facts v WHERE v.confirms_id=d.id)",[school])).rows:[],agreements:(await p.query("SELECT id,version,donation_cents,payout_days,effective_at,approved_at FROM msf_school_agreements WHERE school_slug=$1 ORDER BY version DESC",[school])).rows,payouts,earnedCents:earned,settledCents:settled,allocatedCents:allocated,netCents:earned-settled-allocated,held:await hold(p,school)||needsReview};
  }));
  return {customer,unassigned,schools:schoolData,canOperate:!!a.operatorId,boosterSchools:Object.keys(a.booster)};
 }
@@ -69,7 +70,7 @@ async function event(c:PoolClient,batch:string,kind:string,actor:string,amount:n
  const eid=randomUUID(); await c.query("INSERT INTO msf_payout_events(id,batch_id,kind,actor_id,amount_cents,reference,on_date,confirms_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",[eid,batch,kind,actor,amount,ref,onDate,confirms]);return eid;
 }
 async function lockedBatch(c:PoolClient,batch:string){const r=(await c.query("SELECT * FROM msf_payout_batches WHERE id=$1 FOR UPDATE",[batch])).rows[0];return r||no("Unknown payout");}
-async function lockedOrder(c:PoolClient,order:string){const r=(await c.query("SELECT order_id,school_slug,created_at,paid_at FROM school_orders WHERE order_id=$1 FOR UPDATE",[order])).rows[0];return r||no("Unknown order");}
+async function lockedOrder(c:PoolClient,order:string){const r=(await c.query("SELECT order_id,school_slug,created_at,paid_at FROM school_orders WHERE order_id=$1 AND NOT EXISTS(SELECT 1 FROM msf_live_pilot_orders p WHERE p.ordinary_order_id=school_orders.order_id) FOR UPDATE",[order])).rows[0];return r||no("Unknown order");}
 async function verifyBatch(c:PoolClient,b:Record<string,string>){
  if(await hold(c,b.school_slug))no("School receipt discrepancy requires review");
  const items=(await c.query("SELECT * FROM msf_payout_items WHERE batch_id=$1",[b.id])).rows;
@@ -155,4 +156,22 @@ export async function action(a:Actor,body:Record<string,unknown>){
   await c.query("INSERT INTO msf_portal_actions(actor_id,action_key,body_hash,result) VALUES($1,$2,$3,$4)",[actor,key,h,JSON.stringify(result)]);
   return result;
  });
+}
+
+// Public earnings use the identical verified-delivery and cleared-payment invariant as the private portal.
+// No customer, tracking number, or order ID crosses this API.
+export async function verifiedSchoolTotals(school:string) {
+ const orders=await records(portalPool(),"o.school_slug=$1",[slug(school)]);
+ const cut=Date.now()-30*86400000;
+ const total={school,frames:0,raisedCents:0,giftsCents:0,frames30d:0,raised30dCents:0,firstAt:null as number|null,lastAt:null as number|null};
+ for(const order of orders){
+  if(!eligible(order))continue;
+  const at=new Date(order.delivered_at!).getTime();
+  total.frames++;total.raisedCents+=order.contractual_cents;
+  total.giftsCents+=Math.min(order.gift_cents,order.contractual_cents);
+  if(at>=cut){total.frames30d++;total.raised30dCents+=order.contractual_cents}
+  if(total.firstAt===null||at<total.firstAt)total.firstAt=at;
+  if(total.lastAt===null||at>total.lastAt)total.lastAt=at;
+ }
+ return total;
 }

@@ -115,6 +115,7 @@ export interface RevisionRecord {
   proof: StoredImageRef;
   panels: StoredImageRef[];
   artworkRights: unknown;
+  variant: string;
   approval: { at: number; wordingVersion: string } | null;
 }
 
@@ -173,13 +174,13 @@ export function sha256Of(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-const DATA_URL_RE = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/;
+import {parseImageDataUrl} from "./image-data-url";
 
 function toArtifact(dataUrl: string): Artifact | null {
-  const m = DATA_URL_RE.exec(dataUrl);
+  const m = parseImageDataUrl(dataUrl);
   if (!m) return null;
-  const bytes = Buffer.from(m[2], "base64");
-  return { sha256: sha256Of(bytes), mime: m[1], bytes };
+  const bytes = Buffer.from(m.payload, "base64");
+  return { sha256: sha256Of(bytes), mime: m.mime, bytes };
 }
 
 /** A data URL for a stored artifact — how the order email attaches it. */
@@ -370,11 +371,11 @@ export async function saveSchoolDesign(input: {
       let id: string | null = null;
       let token = "";
       if (link && /^[0-9a-f-]{36}$/i.test(link.id)) {
-        const found = await client.query<{ id: string }>(
-          `SELECT id FROM school_designs WHERE id = $1 AND token_hash = $2 FOR UPDATE`,
+        const found = await client.query<{ id: string; school_slug: string | null }>(
+          `SELECT id, school_slug FROM school_designs WHERE id = $1 AND token_hash = $2 FOR UPDATE`,
           [link.id, hashToken(link.token)],
         );
-        if (found.rows[0]) {
+        if (found.rows[0] && found.rows[0].school_slug === input.school) {
           id = found.rows[0].id;
           token = link.token;
         }
@@ -390,9 +391,9 @@ export async function saveSchoolDesign(input: {
       } else {
         await client.query(
           `UPDATE school_designs
-              SET contact = COALESCE($2, contact), school_slug = COALESCE($3, school_slug), updated_at = now()
+              SET contact = COALESCE($2, contact), updated_at = now()
             WHERE id = $1`,
-          [id, input.contact ? JSON.stringify(input.contact) : null, input.school],
+          [id, input.contact ? JSON.stringify(input.contact) : null],
         );
       }
       // The student, in the same transaction as the design that names it.
@@ -466,7 +467,7 @@ async function saveInMemory(
   const now = Date.now();
   let d = link ? memDesigns.get(link.id) : undefined;
   let token = link?.token ?? "";
-  if (d && !sameHash(d.tokenHash, hashToken(token))) d = undefined;
+  if (d && (!sameHash(d.tokenHash, hashToken(token)) || d.school !== input.school)) d = undefined;
   const created = !d;
   if (!d) {
     token = newToken();
@@ -474,7 +475,7 @@ async function saveInMemory(
     memDesigns.set(d.id, d);
   } else {
     d.contact = input.contact ?? d.contact;
-    d.school = input.school ?? d.school;
+    // School identity is fixed for the life of the design/token; another school starts a new design.
     d.updatedAt = now;
   }
   const student = await resolveStudent({
@@ -661,6 +662,7 @@ function memRecord(d: MemDesign, r: MemRevision): RevisionRecord {
     proof: r.proof,
     panels: r.panels,
     artworkRights: r.artworkRights,
+    variant: r.variant,
     approval: r.approval ? { at: r.approval.at, wordingVersion: r.approval.wordingVersion } : null,
   };
 }
@@ -698,10 +700,11 @@ export async function getRevision(designId: string, n: number): Promise<Revision
     proof: StoredImageRef;
     panels: StoredImageRef[];
     artwork_rights: unknown;
+    variant: string;
     approved_at: Date | null;
     approval_wording_version: string | null;
   }>(
-    `SELECT d.school_slug, r.design, r.parts, r.proof, r.panels, r.artwork_rights,
+    `SELECT d.school_slug, r.design, r.parts, r.proof, r.panels, r.artwork_rights, r.variant,
             r.approved_at, r.approval_wording_version
        FROM school_design_revisions r
        JOIN school_designs d ON d.id = r.design_id
@@ -720,6 +723,7 @@ export async function getRevision(designId: string, n: number): Promise<Revision
     proof: row.proof,
     panels: row.panels,
     artworkRights: row.artwork_rights,
+    variant: row.variant,
     approval: row.approved_at
       ? { at: new Date(row.approved_at).getTime(), wordingVersion: row.approval_wording_version ?? "" }
       : null,

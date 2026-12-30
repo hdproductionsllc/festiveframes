@@ -37,16 +37,16 @@ const RULES: Record<string, Rule> = {
   // send also carries the panels and any uploaded photos' originals (so the design
   // survives on another device). Each image has its own decoded ceiling in
   // lib/school-designs/submission. Save is the same body, for the Buy path.
-  "/api/school/submit": { windowMs: 10 * 60_000, max: 10, maxBytes: 64 * MB },
-  "/api/school/designs/save": { windowMs: 10 * 60_000, max: 10, maxBytes: 64 * MB },
+  "/api/school/submit": { windowMs: 10 * 60_000, max: 40, maxBytes: 64 * MB },
+  "/api/school/designs/save": { windowMs: 10 * 60_000, max: 40, maxBytes: 64 * MB },
   // One approval per proof; a handful covers second thoughts and retries.
-  "/api/school/designs/approve": { windowMs: 10 * 60_000, max: 20, maxBytes: 4 * 1024 },
+  "/api/school/designs/approve": { windowMs: 10 * 60_000, max: 100, maxBytes: 4 * 1024 },
   // A reopened design fetches each uploaded original once.
   "/api/school/designs/original": { windowMs: 10 * 60_000, max: 60, maxBytes: 4 * 1024 },
   // Reopens a saved design from the token in a parent's link. The token is 256
   // random bits, so guessing is hopeless anyway; the gate keeps it that way and
   // stops a script hammering the database. A real parent opens a link a few times.
-  "/api/school/designs/open": { windowMs: 10 * 60_000, max: 30, maxBytes: 4 * 1024 },
+  "/api/school/designs/open": { windowMs: 10 * 60_000, max: 120, maxBytes: 4 * 1024 },
   // Both fetch an ARBITRARY user-supplied URL server-side (a school site, then
   // its stylesheets and logos — dozens of outbound requests per call, 22s
   // budget). An SSRF relay with no per-IP gate is a free proxy; the payloads
@@ -63,7 +63,7 @@ const RULES: Record<string, Rule> = {
   "/api/portal/login": { windowMs: 10 * 60_000, max: 6, maxBytes: 4 * 1024 },
   // Funnel beacons ("opened the builder", "did something in it"): two per page
   // view at most; this only stops a script from inflating the numbers.
-  "/api/t": { windowMs: 10 * 60_000, max: 60, maxBytes: 1024 },
+  "/api/t": { windowMs: 10 * 60_000, max: 1200, maxBytes: 1024 },
   "/api/save-design": { windowMs: 5 * 60_000, max: 15, maxBytes: 6 * MB },
   // 20MB, not 12: a school-frame draft carries the assembled overview PLUS four
   // 300-DPI panel PNGs (same payload class as /api/school/submit below).
@@ -75,6 +75,7 @@ const RULES: Record<string, Rule> = {
 
 // hits[key] = ascending list of request timestamps still inside the window.
 const hits = new Map<string, number[]>();
+const uploadHits = new Map<string, {at:number;bytes:number}[]>();
 
 function clientIp(req: NextRequest): string {
   const fwd = req.headers.get("x-forwarded-for");
@@ -111,6 +112,20 @@ export function proxy(req: NextRequest): NextResponse {
     return NextResponse.json({ error: "Request too large." }, { status: 413 });
   }
 
+  // A school-wide QR can put many legitimate families behind one shared NAT.
+  // Allow a modest family burst but keep a separate 256 MiB declared-byte budget
+  // per address / ten minutes across BOTH design saves and sends. The hosting
+  // reverse proxy must enforce actual streaming size and trusted client IP;
+  // distributed throttling remains a release gate.
+  if (req.nextUrl.pathname === "/api/school/designs/save" || req.nextUrl.pathname === "/api/school/submit") {
+    const now=Date.now(), key=clientIp(req), recent=(uploadHits.get(key)??[]).filter(v=>v.at>now-10*60_000);
+    const used=recent.reduce((sum,v)=>sum+v.bytes,0), bytes=Number.isFinite(len)&&len>0?len:rule.maxBytes;
+    if (used+bytes>256*MB) {
+      uploadHits.set(key,recent);
+      return NextResponse.json({error:"Too much design data from this network. Please try again shortly."},{status:429,headers:{"Retry-After":"600"}});
+    }
+    recent.push({at:now,bytes});uploadHits.set(key,recent);
+  }
   // 2) Per-IP rate limit.
   const now = Date.now();
   const key = `${clientIp(req)}:${req.nextUrl.pathname}`;

@@ -22,6 +22,10 @@
 // ─────────────────────────────────────────────────────────────
 
 import type Stripe from "stripe";
+import { pilotForOrdinaryOrder } from "@/lib/live-pilot/store";
+import { settleLivePilot } from "@/lib/live-pilot/settle";
+import { getStripe } from "@/lib/stripe";
+import { matchesSchoolCheckoutSession } from "@/lib/school-designs/checkout-intent";
 
 import {
   claimSchoolOrder,
@@ -55,6 +59,12 @@ export async function fulfillSchoolOrder(session: Stripe.Checkout.Session): Prom
   const alert = (reason: string) =>
     sendFulfillmentFailureAlert(orderId || "(no order id)", session.id, customerEmail, reason, "myschoolframe");
 
+  // The thanks-page relay and webhook share the same stored processor identity guard.
+  // A validly signed but wrong-mode, wrong-order, wrong-proof or unbound session must not record payment or send production emails.
+  if((session.payment_status!=="paid"&&session.payment_status!=="no_payment_required")||!Number.isSafeInteger(session.amount_total)|| (session.payment_status==="paid"?Number(session.amount_total)<=0:session.amount_total!==0)||!await matchesSchoolCheckoutSession(session)) {
+    console.error("[fulfill-school] unbound or invalid school payment session rejected");
+    return "held";
+  }
   const order = await getSchoolOrder(orderId);
   if (!order) {
     console.error(`[fulfill-school] paid session ${session.id} names order ${orderId}, which does not exist.`);
@@ -66,6 +76,11 @@ export async function fulfillSchoolOrder(session: Stripe.Checkout.Session): Prom
   //    only: the funnel's "paid" step, and the buyer becomes a CUSTOMER — their
   //    email is proven now (Stripe collected it and sends the receipt there), so
   //    the design's student is linked to them. Never by a typed email.
+  const controlled=await pilotForOrdinaryOrder(orderId);
+  if(controlled||meta.pilotOrderId){
+    if(!controlled||controlled.order.id!==meta.pilotOrderId)return "held";
+    return await settleLivePilot(getStripe(),session)?"held":"failed";
+  }
   if (order.status === "awaiting_payment") {
     await recordSchoolOrderPayment(orderId, {
       sessionId: session.id,
@@ -117,7 +132,7 @@ export async function fulfillSchoolOrder(session: Stripe.Checkout.Session): Prom
     };
     const rev = await getRevision(order.designId, order.revision);
     if (!rev) return await hold(`Its saved design (revision ${order.revision}) could not be found.`);
-    if (!rev.approval) return await hold(`${rev.code} revision ${rev.n} has no proof approval on record.`);
+    if (!rev.approval || rev.approval.wordingVersion==="live-pilot-test-only-2026-12-30") return await hold(`${rev.code} revision ${rev.n} has no proof approval on record.`);
     if (rev.proof.sha256 !== order.proofSha256 || meta.proofSha256 !== order.proofSha256) {
       return await hold(`The proof on ${rev.code} revision ${rev.n} is not the proof this checkout was started on.`);
     }

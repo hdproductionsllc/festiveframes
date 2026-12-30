@@ -237,6 +237,7 @@ export async function linkCustomerOnPayment(o: {
   }
   await ensureSchema();
   const p = getPool();
+  if((await p.query("SELECT 1 FROM school_orders WHERE order_id=$1 AND controlled_test",[o.orderId])).rowCount)return null;
   const res = await p.query<{ id: string }>(
     `INSERT INTO customers (id, email, verified_at, marketing_opt_in_at)
      VALUES ($1, $2, now(), CASE WHEN $3 THEN now() END)

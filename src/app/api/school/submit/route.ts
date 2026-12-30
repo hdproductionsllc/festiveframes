@@ -27,10 +27,13 @@ import { artworkRightsLine } from "@/lib/order/artwork-rights";
 import { CONTACT_PROBLEM_COPY, coerceOrderContact, orderContactLine } from "@/lib/order/order-contact";
 import { checkSubmission, saveSubmission } from "@/lib/school-designs/submission";
 import { recordEvent } from "@/lib/school-designs/funnel";
+import { isPilotDesign } from "@/lib/live-pilot/store";
+import { enabled as livePilotEnabled } from "@/lib/live-pilot/policy";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request): Promise<NextResponse> {
+  if(livePilotEnabled())return NextResponse.json({ok:false,error:"Live pilot does not send production designs; use the controlled test checkout."},{status:409});
   let body: unknown;
   try {
     body = await request.json();
@@ -54,6 +57,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const checked = checkSubmission(body);
   if (!checked.ok) return NextResponse.json(checked.body, { status: checked.status });
   const s = checked.value;
+  if(s.link&&await isPilotDesign(s.link.id))return NextResponse.json({ok:false,error:"Test designs cannot be released."},{status:409});
 
   // ── SAVE FIRST, so the code in Bill's inbox names a design that exists. ──
   const saved = await saveSubmission(s, who.contact);

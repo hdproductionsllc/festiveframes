@@ -70,8 +70,8 @@ export default async function AdminOverview() {
 
       <h2 className="mb-2 mt-6 text-[15px] font-semibold">How things stand</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card label="Frames sold" value={frames} note="Paid, not refunded" />
-        <Card label="Raised for schools" value={usd(raised)} note={`${raisingSchools} school${raisingSchools === 1 ? "" : "s"}`} />
+        <Card label="Frames sold" value={frames} note="Paid, not refunded; not verified delivery" />
+        <Card label="Provisional paid-order credits" value={usd(raised)} note={`${raisingSchools} school${raisingSchools === 1 ? "" : "s"}`} />
         <Card label="Designs sent this week" value={designs.filter((d) => now - d.updatedAt < WEEK).length} note={`${designs.length} saved in all`} />
         <Card label="School requests this week" value={requests.filter((r) => now - r.createdAt < WEEK).length} note={`${requests.length} in all`} />
       </div>

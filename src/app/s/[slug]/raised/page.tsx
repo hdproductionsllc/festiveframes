@@ -9,6 +9,7 @@ import { isBuilderOpen, pilotSchoolKits } from "@/data/school-pilot";
 import { SCHOOL_CHECKOUT_OPEN } from "@/config/school-checkout";
 import { SCHOOL_CONTACT_EMAIL } from "@/content/school-contact";
 import { schoolTotals } from "@/lib/school-designs/orders";
+import { schoolCampaignHasAuthorization } from "@/lib/school-designs/checkout-intent";
 
 // ─── The booster page: /s/<slug>/raised ──────────────────────────────────────
 //
@@ -73,7 +74,9 @@ export default async function RaisedPage(
   const kit = raisedKit(slug);
   if (!kit) notFound();
 
-  const t = await schoolTotals(slug);
+  if(!await schoolCampaignHasAuthorization(slug))return <main className="msf msf-raised"><section className="msf-band msf-band-navy"><h1>{kit.shortName} design preview</h1><p>There is no verified fundraising campaign available to view for this school.</p></section></main>;
+  const t = await schoolTotals(slug).catch(() => null);
+  if (!t) return <main className="msf msf-raised"><section className="msf-band msf-band-navy"><h1>{kit.shortName} fundraiser</h1><p>Verified fundraising totals are temporarily unavailable. Please try again later.</p></section></main>;
   const started = when(t.firstAt);
   const last = when(t.lastAt);
 
@@ -109,10 +112,7 @@ export default async function RaisedPage(
           <p className="msf-lede msf-raised-empty">
             {SCHOOL_CHECKOUT_OPEN ? (
               <>
-                Nothing yet. This page fills in the moment the first parent
-                orders, and the figure is the real one: every frame carrying{" "}
-                {kit.shortName} adds a set donation to it automatically, with
-                nothing for the club to submit or reconcile.
+                No verified earnings yet. Cleared and independently verified delivered orders are counted after reconciliation.
               </>
             ) : (
               <>
@@ -146,9 +146,7 @@ export default async function RaisedPage(
         <h2>How this number works</h2>
         <ul className="msf-booster">
           <li>
-            <strong>It counts paid frames, not designs.</strong> A frame lands
-            here when a parent has actually paid for it, so the figure is money
-            owed to {kit.shortName}, not interest.
+            <strong>Verified earned funds, not designs or pending shipments.</strong> Only cleared payment and independently verified delivery under approved school terms qualify.
           </li>
           <li>
             <strong>A set amount per frame.</strong> A fixed figure from every
@@ -156,15 +154,13 @@ export default async function RaisedPage(
             the number of frames times that amount.
           </li>
           <li>
-            <strong>Nothing to reconcile.</strong> No order forms to collect, no
-            envelopes to count, no inventory to settle up. The club does not
-            submit anything to make this number move.
+            <strong>Each payout is reconciled.</strong> The school can verify the private order references, eligible amounts, adjustments and receipt.
           </li>
           <li>
             <strong>You get it in writing with each payout.</strong> We send
             your club the total with every payout
             {SCHOOL_CHECKOUT_OPEN
-              ? ", so the figure here and the money you receive always match."
+              ? ". The private statement separates earned funds, pending amounts and verified payouts."
               : ". While ordering is by follow-up during the pilot, that written total is the one to go by: follow-up orders are not counted on this page."}
           </li>
         </ul>
@@ -182,7 +178,7 @@ export default async function RaisedPage(
           </a>
         </div>
         <p className="msf-fineprint">
-          Figures update as orders are paid. Questions about a specific order go
+          Figures update after cleared payment and verified delivery. Questions about a specific order go
           to <a href={`mailto:${SCHOOL_CONTACT_EMAIL}`}>{SCHOOL_CONTACT_EMAIL}</a>.
         </p>
       </section>

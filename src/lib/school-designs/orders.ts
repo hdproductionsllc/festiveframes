@@ -189,11 +189,13 @@ export async function recordSchoolOrderPayment(
   orderId: string,
   p: { sessionId: string; paymentStatus: string; amountCents: number },
 ): Promise<void> {
+  if (!p.sessionId || !Number.isSafeInteger(p.amountCents) || (p.paymentStatus === "paid" ? p.amountCents <= 0 : p.paymentStatus !== "no_payment_required" || p.amountCents !== 0)) throw new Error("Invalid settled payment fact");
   const mode = storageMode();
   if (mode === "unavailable") unavailable();
   if (mode === "memory") {
     const m = memOrders.get(orderId);
     if (m && m.status === "awaiting_payment") {
+      if (m.sessionId && m.sessionId !== p.sessionId) throw new Error("Conflicting checkout session");
       Object.assign(m, {
         status: "paid",
         sessionId: p.sessionId,
@@ -208,7 +210,7 @@ export async function recordSchoolOrderPayment(
   await getPool().query(
     `UPDATE school_orders
         SET status = 'paid', session_id = $2, payment_status = $3, amount_cents = $4, paid_at = now()
-      WHERE order_id = $1 AND status = 'awaiting_payment'`,
+      WHERE order_id = $1 AND NOT controlled_test AND status = 'awaiting_payment' AND (session_id IS NULL OR session_id=$2)`,
     [orderId, p.sessionId, p.paymentStatus, p.amountCents],
   );
 }
@@ -230,7 +232,7 @@ export async function markSchoolOrderRefunded(orderId: string): Promise<boolean>
   }
   await ensureSchema();
   const { rowCount } = await getPool().query(
-    `UPDATE school_orders SET refunded_at = COALESCE(refunded_at, now()) WHERE order_id = $1`,
+    `UPDATE school_orders SET refunded_at = COALESCE(refunded_at, now()) WHERE order_id = $1 AND NOT controlled_test`,
     [orderId],
   );
   return (rowCount ?? 0) > 0;
@@ -259,7 +261,7 @@ export async function claimSchoolOrder(orderId: string, now = Date.now()): Promi
   const taken = await p.query(
     `UPDATE school_orders
         SET claim_until = now() + ($2 || ' milliseconds')::interval, attempts = attempts + 1
-      WHERE order_id = $1 AND status = 'paid' AND (claim_until IS NULL OR claim_until < now())
+      WHERE order_id = $1 AND NOT controlled_test AND status = 'paid' AND (claim_until IS NULL OR claim_until < now())
       RETURNING order_id`,
     [orderId, String(CLAIM_LEASE_MS)],
   );
@@ -297,7 +299,7 @@ export async function releaseSchoolOrder(orderId: string, error: string): Promis
   }
   await ensureSchema();
   await getPool().query(
-    `UPDATE school_orders SET claim_until = NULL, last_error = $2 WHERE order_id = $1`,
+    `UPDATE school_orders SET claim_until = NULL, last_error = $2 WHERE order_id = $1 AND NOT controlled_test`,
     [orderId, error.slice(0, 1000)],
   );
 }
@@ -319,7 +321,7 @@ async function finish(orderId: string, status: "sent" | "held", reason: string |
         SET status = $2, claim_until = NULL,
             sent_at = CASE WHEN $2 = 'sent' THEN now() ELSE sent_at END,
             last_error = COALESCE($3, last_error)
-      WHERE order_id = $1`,
+      WHERE order_id = $1 AND NOT controlled_test`,
     [orderId, status, reason],
   );
 }
@@ -381,16 +383,17 @@ function fold(school: string, orders: SchoolOrder[]): SchoolTotals {
   return t;
 }
 
-/** Everything one school has raised. Zeroes, not an error, when storage fails —
- *  a club's page must not break because the database hiccuped. */
+/** Verified earned totals. Storage failure is NOT a zero balance; callers must present unavailable. */
 export async function schoolTotals(school: string): Promise<SchoolTotals> {
-  const all = await allSchoolTotals().catch((err) => {
-    console.error("[school-orders] schoolTotals failed:", err instanceof Error ? err.message : err);
-    return [] as SchoolTotals[];
-  });
-  return all.find((t) => t.school === school) ?? fold(school, []);
+  const { verifiedSchoolTotals } = await import("@/lib/dashboard/service");
+  return verifiedSchoolTotals(school);
 }
 
+/** Historical paid-order totals for legacy bookkeeping/tests ONLY. Not verified fundraising earnings. */
+export async function paidSchoolTotals(school: string): Promise<SchoolTotals> {
+  const all = await allSchoolTotals();
+  return all.find((t) => t.school === school) ?? fold(school, []);
+}
 /** Every school's totals, most raised first — the dashboard's Schools view. */
 export async function allSchoolTotals(): Promise<SchoolTotals[]> {
   const orders = await listSchoolOrders({ limit: 100_000 });
@@ -413,7 +416,7 @@ export async function listSchoolOrders(o: { limit?: number } = {}): Promise<Scho
     return [...memOrders.values()].map(strip).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
   }
   await ensureSchema();
-  const res = await getPool().query(`SELECT * FROM school_orders ORDER BY created_at DESC LIMIT $1`, [limit]);
+  const res = await getPool().query(`SELECT * FROM school_orders WHERE NOT EXISTS(SELECT 1 FROM msf_live_pilot_orders t WHERE t.ordinary_order_id=school_orders.order_id) ORDER BY created_at DESC LIMIT $1`, [limit]);
   return res.rows.map(fromRow);
 }
 

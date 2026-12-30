@@ -16,6 +16,7 @@ vi.mock("resend", () => ({
 }));
 
 import {
+  sendControlledCustomerReceipt,
   sendFulfillmentFailureAlert,
   sendProductionEmails,
   sendSchoolOrderEmail,
@@ -211,4 +212,12 @@ describe("msfFrom / msfOrderRecipients", () => {
     process.env.MSF_ORDER_EMAIL = " , ";
     expect(msfOrderRecipients()).toEqual(["bill@myschoolframe.com"]);
   });
+});
+
+it("ordinary branded controlled checkout receipt only reaches authorized recipient and never promises production",async()=>{
+ const old=process.env.RESEND_API_KEY;const oldFrom=process.env.MSF_EMAIL_FROM;const oldRecipient=process.env.MSF_INTERNAL_PILOT_RECIPIENT;process.env.MSF_INTERNAL_PILOT_RECIPIENT="parent@example.com";process.env.MSF_EMAIL_FROM="test@myschoolframe.com";process.env.RESEND_API_KEY="re_SYNTHETIC";sent.length=0;
+ try{await sendControlledCustomerReceipt({...order("myschoolframe"),amountTotalCents:0},"parent@example.com");expect(sent).toHaveLength(1);expect(sent[0].to).toBe("parent@example.com");expect(sent[0].bcc).toBeUndefined();expect(sent[0].cc).toBeUndefined();
+ expect(sent[0].html).toContain("/brand/msf-logo-reverse.png");for(const body of [String(sent[0].html),String(sent[0].text)]){expect(body).toContain("tax $0.00");expect(body).toContain("No printing, shipment, donation or payout");expect(body).not.toContain("headed into production");expect(body).not.toContain("now in our shop");}expect(sent[0].attachments).toHaveLength(1);
+ await expect(sendControlledCustomerReceipt({...order("myschoolframe"),amountTotalCents:0},"wrong@example.com")).rejects.toThrow();await expect(sendControlledCustomerReceipt({...order("myschoolframe"),customerEmail:"school-contact@fixture.invalid",amountTotalCents:0},"school-contact@fixture.invalid")).rejects.toThrow();expect(sent).toHaveLength(1);}
+ finally{if(oldRecipient===undefined)delete process.env.MSF_INTERNAL_PILOT_RECIPIENT;else process.env.MSF_INTERNAL_PILOT_RECIPIENT=oldRecipient;if(old===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=old;if(oldFrom===undefined)delete process.env.MSF_EMAIL_FROM;else process.env.MSF_EMAIL_FROM=oldFrom;}
 });

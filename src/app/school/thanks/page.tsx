@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {operatorContext,pilotForOrdinaryOrder,pilotReport} from "@/lib/live-pilot/store";
 import { MsfPageShell, msfMetadata } from "@/components/school/MsfPageShell";
 import { ShareYourFrame } from "@/components/school/ShareYourFrame";
 import { OrderFulfiller, type FulfillMessages } from "@/components/site/thanks/OrderFulfiller";
@@ -43,6 +44,26 @@ export default async function MsfThanksPage({
   const params = await searchParams;
   const sessionId = firstParam(params.session_id);
   const orderId = firstParam(params.order);
+  // The immutable local binding is authoritative for a controlled test even
+  // while provider verification is pending or the provider is unavailable.
+  const localPilot=orderId&&sessionId&&/^[a-f0-9-]{36}$/i.test(orderId)?await pilotForOrdinaryOrder(orderId).catch(()=>null):null;
+  const privateGate=<MsfPageShell title="Controlled checkout test"><p>Sign in with the authorized operator account to view the test verification.</p><Link href="/portal">Sign in</Link></MsfPageShell>;
+  if(localPilot){
+    const actor=await operatorContext().catch(()=>null);
+    if(!actor||actor.email!==localPilot.invite.email||localPilot.order.session_id!==sessionId)return privateGate;
+    const pilot=await pilotReport(actor,localPilot.order.id).catch(()=>null);
+    if(!pilot||pilot.order.session_id!==sessionId||pilot.order.ordinary_order_id!==orderId)return privateGate;
+    const verified=pilot.order.status==="zero_held"&&pilot.order.stripe_amount_cents===0;
+    const exception=pilot.order.status==="exception_held";
+    return <MsfPageShell eyebrow={verified?"Verified internal test":exception?"Verification exception":"Verification pending"}
+      title={verified?"Your $0 test checkout is confirmed.":exception?"Your test checkout needs review.":"Your test checkout is awaiting verification."}>
+      <p>Internal nonfundraising test. No school agreement, school credit or payout. No manufacturing is authorized; nothing will be printed or shipped.</p>
+      {verified?<p>Verified total: $0.00. Frame $24.95; shipping $5.00; coupon -$29.95; tax $0.00. No payment was collected.</p>:exception?<p>The actual Stripe total or checkout details could not be verified. The test is held for manual review; do not retry or assume that no payment occurred.</p>:<p>Awaiting verification of the actual Stripe total. A $0 completion and receipt are not yet confirmed.</p>}
+      <p>Order reference: {orderId}</p>
+      {verified?<p>Receipt status: {pilot.order.receipt_state}. Receipt provider acceptance is not proof of inbox delivery.</p>:<p>No verified receipt is available yet.</p>}
+      <Link href="/portal">Return to order dashboard</Link>
+    </MsfPageShell>;
+  }
   const order = sessionId ? await getOrderView(sessionId) : null;
 
   if (!order || !order.schoolFrame) {
@@ -68,6 +89,9 @@ export default async function MsfThanksPage({
 
   // Only when the school has a page to point at: sharing a link to a school whose
   // page does not exist is worse than not asking.
+  // A provider-marked test without a verified local binding cannot use the
+  // normal customer confirmation or fulfillment relay.
+  if(order.controlledPilot)return privateGate;
   const kit = order.school ? getSchoolKit(order.school) : undefined;
   const origin = (process.env.SITE_URL || SITE_URL).replace(/\/$/, "");
 

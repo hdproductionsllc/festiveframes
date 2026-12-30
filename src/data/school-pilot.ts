@@ -54,6 +54,19 @@ export const PILOT_SCHOOL_SLUGS = [
   "francis-howell-vikings",
 ] as const;
 
+// Technical preview-asset readiness is deliberately narrower than the authored demo collection.
+// These nine kits have existing version-controlled customized plate previews. This is NOT
+// permission from any school, a verified physical product, or a signed fundraising agreement.
+// Every other pilot demo remains preview-only with the generic privacy-safe plate until the
+// proper specific preview asset is supplied and this audited allowlist is updated.
+export const PILOT_PLATE_READY_SLUGS = [
+ "marquette-mustangs","eureka-wildcats","lafayette-lancers","parkway-west-longhorns",
+ "parkway-central-colts","ladue-rams","kirkwood-pioneers","sluh-jr-bills","micds-rams"
+] as const;
+export function isPilotAssetReady(slug:string):boolean{
+ return (PILOT_PLATE_READY_SLUGS as readonly string[]).includes(slug) && !!allSchoolKits().find(k=>k.slug===slug)?.plate;
+}
+
 /** One row the finder can offer. */
 export interface FinderSchool {
   slug: string;

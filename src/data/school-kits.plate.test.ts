@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getPlateImageUrl } from "./plate-images";
 import { getPlateDesign } from "./plates";
-import { pilotSchoolKits } from "./school-pilot";
+import { PILOT_PLATE_READY_SLUGS, isPilotAssetReady, pilotSchoolKits } from "./school-pilot";
 
 /**
  * The plate under the frame is part of the mockup, and the store hard-coded "MO".
@@ -92,13 +92,20 @@ describe("schoolPlatePhoto", () => {
     }
   });
 
-  it("gives every pilot school a crisp plate of its own, on a file that exists", () => {
-    // The stock plate is a real Missouri plate with its number privacy-blurred.
-    // Side by side on a sales sheet, five blurred plates beside Ladue's crisp RAMS
-    // read as two different products — and the blur as a censored photo.
+  it("requires a real customized preview asset for every release-eligible pilot and denies every generic demo checkout eligibility", () => {
+    const ready=pilotSchoolKits().filter(k=>isPilotAssetReady(k.slug));
+    expect(ready.map(k=>k.slug).sort()).toEqual([...PILOT_PLATE_READY_SLUGS].sort());
+    expect(ready).toHaveLength(9);
     for (const kit of pilotSchoolKits()) {
-      expect(kit.plate, `${kit.slug} falls back to the blurred stock plate`).toBeDefined();
-      expect(schoolPlatePhoto(kit, kitPlateState(kit)!)).toBe(kit.plate!.src);
+      if(isPilotAssetReady(kit.slug)){
+        expect(kit.plate,`${kit.slug} lacks an audited customized preview asset`).toBeDefined();
+        expect(schoolPlatePhoto(kit,kitPlateState(kit)!)).toBe(kit.plate!.src);
+        expect(existsSync(join(process.cwd(),"public",kit.plate!.src))).toBe(true);
+      }else{
+        expect(kit.plate,`${kit.slug} must enter asset review before adding a preview file`).toBeUndefined();
+        expect(schoolPlatePhoto(kit,kitPlateState(kit)!)).toBe(SCHOOL_STOCK_PLATES.MO);
+        expect(isPilotAssetReady(kit.slug)).toBe(false);
+      }
     }
     for (const kit of allSchoolKits()) {
       if (kit.plate) expect(existsSync(join(process.cwd(), "public", kit.plate.src)), kit.plate.src).toBe(true);

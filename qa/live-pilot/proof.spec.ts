@@ -1,0 +1,18 @@
+process.env.MSF_INTERNAL_PILOT_RECIPIENT="operator@fixture.invalid";
+import {it,expect,vi,beforeEach,afterEach} from "vitest";
+const m=vi.hoisted(()=>({invite:vi.fn(),tag:vi.fn(),isPilot:vi.fn(),check:vi.fn(),save:vi.fn(),revision:vi.fn(),approve:vi.fn()}));
+vi.mock("@/lib/live-pilot/store",()=>({currentLivePilot:m.invite,tagPilotDesign:m.tag,isPilotDesign:m.isPilot}));
+vi.mock("@/lib/school-designs/submission",()=>({checkSubmission:m.check,saveSubmission:m.save}));
+vi.mock("@/lib/school-designs/store",()=>({getRevisionByToken:m.revision,approveRevision:m.approve}));
+import {POST as save} from "@/app/api/school/designs/save/route";
+import {POST as approve} from "@/app/api/school/designs/approve/route";
+import {PILOT_PROOF_APPROVAL_VERSION} from "@/content/proof-approval";
+const i={id:"fixture-invite"},ref={id:"fixture-design",revision:1},rev={school:"msf-internal-test",designId:ref.id};
+const req=()=>new Request("http://localhost",{method:"POST",body:JSON.stringify({token:"fixture",revision:1})});
+const old=process.env.MSF_LIVE_PILOT_ENABLED;
+beforeEach(()=>{vi.clearAllMocks();process.env.MSF_LIVE_PILOT_ENABLED="true";m.invite.mockResolvedValue(i);m.check.mockReturnValue({ok:true,value:{schoolSlug:rev.school,design:{fixture:true,slots:{}},originals:[],link:{id:"normal"},student:{name:"fixture"},studentRef:{id:"normal"},track:{fixture:true}}});m.save.mockResolvedValue({ref,out:ref});m.revision.mockResolvedValue(rev);m.isPilot.mockResolvedValue(true);m.approve.mockResolvedValue({approval:{wordingVersion:PILOT_PROOF_APPROVAL_VERSION,at:1},code:"fixture",n:1});});
+afterEach(()=>{if(old===undefined)delete process.env.MSF_LIVE_PILOT_ENABLED;else process.env.MSF_LIVE_PILOT_ENABLED=old;});
+it("pilot saves a fresh design, never links existing design/student/marketing and tags exact revision",async()=>{expect((await save(req())).status).toBe(200);expect(m.save).toHaveBeenCalledWith(expect.objectContaining({link:null,student:null,studentRef:null,track:null}),null);expect(m.tag).toHaveBeenCalledWith(i.id,ref.id,1);});
+it("expired/no invite cannot save; normal mode cannot reuse test design",async()=>{m.invite.mockResolvedValueOnce(null);expect((await save(req())).status).toBe(409);process.env.MSF_LIVE_PILOT_ENABLED="false";expect((await save(req())).status).toBe(409);expect(m.save).not.toHaveBeenCalled();});
+it("only matching pilot design/invite can consent to test-only wording, never production",async()=>{expect((await approve(req())).status).toBe(200);expect(m.isPilot).toHaveBeenCalledWith(ref.id,i.id,1);expect(m.approve).toHaveBeenCalledWith("fixture",1,expect.objectContaining({wordingVersion:PILOT_PROOF_APPROVAL_VERSION}));m.isPilot.mockResolvedValueOnce(false);expect((await approve(req())).status).toBe(409);process.env.MSF_LIVE_PILOT_ENABLED="false";expect((await approve(req())).status).toBe(409);expect(m.approve).toHaveBeenCalledTimes(1);});
+it("school/mark-bearing or uploaded design cannot enter internal save path",async()=>{for(const value of [{schoolSlug:"marquette-mustangs",design:{slots:{}},originals:[]},{schoolSlug:"msf-internal-test",design:{designName:"Marquette",slots:{}},originals:[]},{schoolSlug:"msf-internal-test",design:{slots:{x:{image:{}}}},originals:[]}]){m.check.mockReturnValue({ok:true,value});expect((await save(req())).status).toBe(409);}expect(m.save).not.toHaveBeenCalled();expect(m.tag).not.toHaveBeenCalled();});

@@ -209,6 +209,7 @@ export function SchoolDesigner({
   persistKey = SCHOOL_PERSIST_KEY,
   variant,
   offerLinkEmail = false,
+  productionSendPaused=false,
   checkout = SCHOOL_CHECKOUT_OPEN ? "open" : "closed",
 }: {
   kit?: SchoolKit;
@@ -223,6 +224,7 @@ export function SchoolDesigner({
   /** Who may Buy — the server's answer (lib/school-checkout-access). "staff" is a
    *  signed-in staff test on a parked checkout; the button says so. Absent = the
    *  public switch, so the lab routes behave as they always have. */
+  productionSendPaused?: boolean;
   checkout?: SchoolCheckoutAccess;
   /** Show the website scanner FOR THIS SCHOOL — see the mount below. */
   brandScan?: { slug: string; heading?: string; blurb?: React.ReactNode };
@@ -1239,7 +1241,7 @@ export function SchoolDesigner({
           {/* Send is the PRIMARY action while checkout is parked, and steps back to
               secondary the moment Buy exists. Derived from the one switch, so
               opening checkout is never a second edit someone forgets to make. */}
-          <button
+          {!productionSendPaused && checkout !== "staff" && <button
             type="button"
             onClick={() => void openSend()}
             disabled={submitting || exporting || buying}
@@ -1256,7 +1258,7 @@ export function SchoolDesigner({
                 Send<span className="hidden sm:inline"> my</span> design
               </span>
             )}
-          </button>
+          </button>}
           {/* Direct checkout is PARKED until the owner confirms the placeholder
               pricing. The switch and the reasoning live together in
               config/offers.ts (SCHOOL_CHECKOUT_OPEN) rather than as a bare `false`
@@ -1270,7 +1272,7 @@ export function SchoolDesigner({
               className="ff-btn ff-btn-primary ff-btn-sm shrink-0 whitespace-nowrap max-lg:min-h-11"
             >
               {buying ? "Starting checkout..." : checkout === "staff" ? (
-                <span>Buy<span className="hidden sm:inline"> this frame</span> (staff test)</span>
+                <span>Live pilot test ($0, no print)</span>
               ) : (
                 <span>Buy<span className="hidden sm:inline"> this frame</span></span>
               )}
@@ -1567,7 +1569,7 @@ export function SchoolDesigner({
             {/* SEND, at the end of the path on a phone — the header's Send is always
                 there too, but this is where a parent who has worked down the page
                 arrives, and it says what happens next before she taps. */}
-            <section className="flex flex-col gap-2 max-lg:order-4 lg:hidden" aria-labelledby="msf-step-send">
+            {!productionSendPaused && checkout !== "staff" && <section className="flex flex-col gap-2 max-lg:order-4 lg:hidden" aria-labelledby="msf-step-send">
               <h2 id="msf-step-send" className="msf-step-head msf-step-head--phone">Send it to us</h2>
               <div className="ff-panel flex flex-col gap-3 p-4">
                 {kit?.welcome?.ordering && <p className="msf-send-copy">{kit.welcome.ordering}</p>}
@@ -1582,7 +1584,7 @@ export function SchoolDesigner({
                 </button>
                 <p className="ff-help text-center">{NOTHING_PRINTS_UNTIL_YES}</p>
               </div>
-            </section>
+            </section>}
             {/* The school's story, which the hero shows on a tablet. At the foot of
                 the tools on a phone AND a desktop, where it no longer keeps the
                 frame off the first screen (at 1440 x 900 the full band put the
@@ -2004,7 +2006,8 @@ export function SchoolDesigner({
           lettering={proof.lettering}
           busy={buying}
           error={proof.error}
-          giftTo={kit?.shortName ?? null}
+          giftTo={checkout === "staff" ? null : kit?.shortName ?? null}
+          pilot={checkout==="staff"}
           onApprove={(giftCents) => void approveAndPay(giftCents)}
           onClose={() => setProof(null)}
         />
@@ -2044,6 +2047,7 @@ export function SchoolBuilder({
   operatorTools = false,
   frameConfig = schoolVariant(variant).config,
   offerLinkEmail = false,
+  productionSendPaused=false,
   checkout,
 }: {
   kit?: SchoolKit;
@@ -2065,6 +2069,7 @@ export function SchoolBuilder({
   /** Offer "Email me a link" on the send sheet — see SchoolDesigner. */
   offerLinkEmail?: boolean;
   /** Who may Buy — see SchoolDesigner. */
+  productionSendPaused?: boolean;
   checkout?: SchoolCheckoutAccess;
 }) {
   const { presets } = schoolVariant(variant);
@@ -2088,6 +2093,7 @@ export function SchoolBuilder({
         persistKey={persistKey}
         variant={variant}
         offerLinkEmail={offerLinkEmail}
+        productionSendPaused={productionSendPaused}
         checkout={checkout}
       />
     </DesignStoreProvider>

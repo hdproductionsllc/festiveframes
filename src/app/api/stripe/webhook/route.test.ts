@@ -3,13 +3,14 @@ import {
   __memSchoolOrdersForTest,
   createSchoolOrder,
   recordSchoolOrderPayment,
-  schoolTotals,
+  paidSchoolTotals,
 } from "@/lib/school-designs/orders";
 
 // The webhook hands a paid school session to the school order path (mocked here;
 // its own tests are lib/order/fulfill-school.test.ts) and marks refunds on the
 // ONE order record, which every school total is summed from.
 
+vi.mock("@/lib/school-designs/checkout-intent",()=>({stripeLiveMode:()=>false,matchesSchoolCheckoutSession:async()=>true}));
 let event: unknown;
 let sessionsByIntent: Record<string, unknown> = {};
 vi.mock("@/lib/stripe", () => ({
@@ -36,7 +37,7 @@ vi.mock("@/lib/order/fulfill-school", () => ({ fulfillSchoolOrder: (...a: unknow
 import { POST } from "./route";
 
 function completed(session: Record<string, unknown>) {
-  return { type: "checkout.session.completed", data: { object: session } };
+  return { type: "checkout.session.completed", livemode:false, data: { object: {...session,livemode:false} } };
 }
 function req(): Request {
   return new Request("http://localhost:3000/api/stripe/webhook", {
@@ -112,7 +113,7 @@ describe("POST /api/stripe/webhook — an order that did not reach the printer i
 
 describe("POST /api/stripe/webhook — a refund comes out of the school's total", () => {
   const refunded = (refunded: boolean) => ({
-    type: "charge.refunded",
+    type: "charge.refunded", livemode:false,
     data: { object: { id: "ch_1", payment_intent: "pi_1", refunded } },
   });
 
@@ -132,10 +133,10 @@ describe("POST /api/stripe/webhook — a refund comes out of the school's total"
 
   it("takes a FULLY refunded order out of the total, for good", async () => {
     await order(true);
-    expect((await schoolTotals("sluh-jr-bills")).raisedCents).toBe(1000);
+    expect((await paidSchoolTotals("sluh-jr-bills")).raisedCents).toBe(1000);
     event = refunded(true);
     expect((await POST(req())).status).toBe(200);
-    expect((await schoolTotals("sluh-jr-bills")).raisedCents).toBe(0);
+    expect((await paidSchoolTotals("sluh-jr-bills")).raisedCents).toBe(0);
   });
 
   it("a refund that Stripe delivers BEFORE the purchase still counts (review #7)", async () => {
@@ -143,14 +144,14 @@ describe("POST /api/stripe/webhook — a refund comes out of the school's total"
     event = refunded(true);
     await POST(req());
     await recordSchoolOrderPayment(id, { sessionId: "cs_1", paymentStatus: "paid", amountCents: 2995 });
-    expect((await schoolTotals("sluh-jr-bills")).frames).toBe(0);
+    expect((await paidSchoolTotals("sluh-jr-bills")).frames).toBe(0);
   });
 
   it("keeps a PARTLY refunded order: the frame still sold", async () => {
     await order(true);
     event = refunded(false);
     await POST(req());
-    expect((await schoolTotals("sluh-jr-bills")).frames).toBe(1);
+    expect((await paidSchoolTotals("sluh-jr-bills")).frames).toBe(1);
   });
 
   it("ignores a refund on another site's sale (the Stripe account is shared)", async () => {
@@ -158,6 +159,6 @@ describe("POST /api/stripe/webhook — a refund comes out of the school's total"
     sessionsByIntent = { pi_1: { id: "cs_other", metadata: { orderId: ORDER_ID } } };
     event = refunded(true);
     expect((await POST(req())).status).toBe(200);
-    expect((await schoolTotals("sluh-jr-bills")).frames).toBe(1);
+    expect((await paidSchoolTotals("sluh-jr-bills")).frames).toBe(1);
   });
 });

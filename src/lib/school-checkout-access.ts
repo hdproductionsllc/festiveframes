@@ -16,11 +16,15 @@
 
 import { SCHOOL_CHECKOUT_OPEN } from "@/config/school-checkout";
 import { currentAdmin } from "@/lib/admin/session";
+import { enabled } from "@/lib/live-pilot/policy";
+import { currentLivePilot } from "@/lib/live-pilot/store";
 
 export type SchoolCheckoutAccess = "open" | "staff" | "closed";
 
 export async function schoolCheckoutAccess(): Promise<SchoolCheckoutAccess> {
+  if (enabled()) return await currentLivePilot()?"staff":"closed";
   if (SCHOOL_CHECKOUT_OPEN) return "open";
+  if (process.env.NODE_ENV==="production") return "closed";
   // A database hiccup reading the session is "not staff" — the safe direction.
   const staff = await currentAdmin().catch(() => null);
   return staff ? "staff" : "closed";
