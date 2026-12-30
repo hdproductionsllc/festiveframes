@@ -66,7 +66,7 @@ beforeAll(async () => {
   await ensureSchema();
   await portalPool().query(readFileSync("migrations/release_readonly_20261228.sql", "utf8").replace(/^\uFEFF/, ""));
   // Test the exact migrated schema: ordinary dashboards query quarantined pilot rows.
-  for(const migration of ["release_checkout_candidate.sql","release_live_pilot_candidate.sql"])await portalPool().query(readFileSync("migrations/"+migration,"utf8").replace(/^\uFEFF/,""));
+  for(const migration of ["release_checkout_candidate.sql","release_live_pilot_candidate.sql","release_internal_nonfundraising_candidate.sql"])await portalPool().query(readFileSync("migrations/"+migration,"utf8").replace(/^\uFEFF/,""));
   const p = portalPool();
   await p.query("INSERT INTO customers(id,email,verified_at) VALUES($1,$2,now()),($3,$4,now())", [buyerA, fixtureEmails[4], buyerB, fixtureEmails[5]]);
   await p.query("INSERT INTO msf_portal_members(id,email,role,school_slug) VALUES($1,$2,'booster',$3),($4,$5,'booster',$6),($7,$8,'operator',NULL),($9,$10,'operator',NULL)",

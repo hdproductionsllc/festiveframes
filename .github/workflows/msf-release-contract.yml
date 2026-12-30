@@ -46,12 +46,10 @@ jobs:
           echo "MSF_RELEASE_CHROME=$chrome" >> "$GITHUB_ENV"
       - name: Run fixture-only release contract
         run: npm run release:staging
-      - name: Retain immutable candidate evidence even if gate red
+      - name: Retain redacted candidate evidence summary even if gate red
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: msf-release-evidence-${{ github.sha }}
-          path: |
-            qa/release-evidence/**/*.json
-            qa/release-evidence/**/*.log
+          path: qa/release-evidence/**/public-release-summary.json
           if-no-files-found: error

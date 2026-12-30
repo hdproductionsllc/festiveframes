@@ -125,6 +125,11 @@ finally{
  const evidence=Object.fromEntries(f.map(n=>[n,createHash("sha256").update(fs.readFileSync(path.join(out,n))).digest("hex")]));
  const cert={schema:1,sha,runId,preparedAt:new Date().toISOString(),mode:tlsCA?"local compiled production-mode artifact on isolated TLS fixture; not hosted deployment":"local fixture-only diagnostic; dev server not deployment",scope:"MySchoolFrame, synthetic Marquette/Ladue pilot route tests only",automatedPassed,readyFor500FamilyQR:false,checks,evidence};
  await writeFile(path.join(out,"release-certificate.json"),JSON.stringify(cert,null,2));
+ // Public CI artifacts contain only safe status, counts and evidence hashes. Full test
+ // reports and diagnostics are evaluated above and retained within the isolated runner.
+ const publicChecks=checks.filter(c=>c.status!=="BLOCKED").map(c=>({name:c.name,status:c.status,...(c.details?.counts?{counts:c.details.counts}:{})}));
+ const publicSummary={schema:1,sha,runId,automatedPassed,readyFor500FamilyQR:false,checks:publicChecks,blockedCount:checks.filter(c=>c.status==="BLOCKED").length,evidenceSHA256:{...evidence,"release-certificate.json":createHash("sha256").update(fs.readFileSync(path.join(out,"release-certificate.json"))).digest("hex")}};
+ await writeFile(path.join(out,"public-release-summary.json"),JSON.stringify(publicSummary,null,2));
  console.log(JSON.stringify({directory:out,sha,automatedPassed,readyFor500FamilyQR:false,results:checks.map(c=>({name:c.name,status:c.status,counts:c.details?.counts}))},null,2));
  if(!automatedPassed)process.exitCode=1;
 }

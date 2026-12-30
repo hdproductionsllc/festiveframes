@@ -100,8 +100,8 @@
     "sha256": "6da1a4ac9c1ee219d1cdeec7fb11aac5a1fd9c58930ca5c082dffdd74691316d"
   },
   "src/lib/email-production.test.ts": {
-    "count": 12,
-    "sha256": "0785ff79441648beac11c39a6ae4c1ce807cb509ef4b88942ded928e24d348fb"
+    "count": 13,
+    "sha256": "859890d9664e801b902d29a7365eceadcd084b1631ffb827fc47b6e6fce63bd1"
   },
   "src/lib/resend-send.test.ts": {
     "count": 3,
