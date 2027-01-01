@@ -51,7 +51,7 @@ export async function verifyPilotProvider(stripe:Stripe,i:PilotInvite){
 }
 export function pilotSessionParams(i:PilotInvite,o:PilotOrder,origin:string,ordinaryOrderId?:string):Stripe.Checkout.SessionCreateParams {
  if(origin!=="https://www.myschoolframe.com"||!internalInvite(i)||!ordinaryOrderId)fail();
- return {mode:"payment",customer:i.stripe_customer_id,payment_method_collection:"if_required",automatic_tax:{enabled:true},
+ return {mode:"payment",customer:i.stripe_customer_id,payment_method_collection:"if_required",automatic_tax:{enabled:true},customer_update:{shipping:"auto"},
   // No arbitrary customer code or payment fallback: discount the two fixed products
   // at creation with the unique, pre-verified, customer-restricted promotion.
   discounts:[{promotion_code:i.stripe_promotion_id}],
