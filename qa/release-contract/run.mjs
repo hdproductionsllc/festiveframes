@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { createHash } from "node:crypto";
 import { httpChecks } from "./http.mjs";
+import { releaseDiagnostics } from "./diagnostics.mjs";
 import { evaluateVitest, evaluateHTTP, REQUIRED_RISKS, REQUIRED_POSTGRES } from "./evidence.mjs";
 const root = process.cwd();
 const args = process.argv.slice(2);
@@ -128,7 +129,10 @@ finally{
  // Public CI artifacts contain only safe status, counts and evidence hashes. Full test
  // reports and diagnostics are evaluated above and retained within the isolated runner.
  const publicChecks=checks.filter(c=>c.status!=="BLOCKED").map(c=>({name:c.name,status:c.status,...(c.details?.counts?{counts:c.details.counts}:{})}));
- const publicSummary={schema:1,sha,runId,automatedPassed,readyFor500FamilyQR:false,checks:publicChecks,blockedCount:checks.filter(c=>c.status==="BLOCKED").length,evidenceSHA256:{...evidence,"release-certificate.json":createHash("sha256").update(fs.readFileSync(path.join(out,"release-certificate.json"))).digest("hex")}};
+ const readDiagnosticReport=name=>{try{return JSON.parse(fs.readFileSync(path.join(out,name),"utf8"));}catch{return null;}};
+ const diagnosticInventory=JSON.parse(fs.readFileSync(new URL("./unit-inventory.json",import.meta.url),"utf8"));
+ const diagnostics=releaseDiagnostics({unit:readDiagnosticReport("unit.json"),inventory:diagnosticInventory,root,print:readDiagnosticReport("http-print.json"),load:readDiagnosticReport("http-load.json")});
+ const publicSummary={schema:1,sha,runId,automatedPassed,readyFor500FamilyQR:false,diagnostics,checks:publicChecks,blockedCount:checks.filter(c=>c.status==="BLOCKED").length,evidenceSHA256:{...evidence,"release-certificate.json":createHash("sha256").update(fs.readFileSync(path.join(out,"release-certificate.json"))).digest("hex")}};
  await writeFile(path.join(out,"public-release-summary.json"),JSON.stringify(publicSummary,null,2));
  console.log(JSON.stringify({directory:out,sha,automatedPassed,readyFor500FamilyQR:false,results:checks.map(c=>({name:c.name,status:c.status,counts:c.details?.counts}))},null,2));
  if(!automatedPassed)process.exitCode=1;
