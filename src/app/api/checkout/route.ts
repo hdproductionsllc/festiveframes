@@ -17,6 +17,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
 import { getStripe } from "@/lib/stripe";
+import { ORDINARY_TAX_CONTRACT, ordinaryTaxConfigured } from "@/lib/school-designs/ordinary-tax";
 import { enabled as livePilotEnabled } from "@/lib/live-pilot/policy";
 import { startLivePilot } from "@/lib/live-pilot/checkout";
 import { nonSquareBadgeRows, SCHOOL_BADGES_ARE_SQUARE, SQUARE_RULE_MESSAGE } from "@/lib/order/square-badges";
@@ -50,7 +51,7 @@ function getBaseUrl(request: Request): string {
  * observed while reservation/creation is in flight. It does not remotely expire
  * links already issued, and cannot make the provider and DB pause atomic. */
 async function schoolCheckoutStillOpen(school: string): Promise<boolean> {
-  return (await schoolCheckoutAccess()) !== "closed" && await schoolCampaignOpen(school);
+  return ordinaryTaxConfigured() && (await schoolCheckoutAccess()) !== "closed" && await schoolCampaignOpen(school);
 }
 function pausedCheckoutResponse(): NextResponse {
   return NextResponse.json({
@@ -87,6 +88,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   // The public checkout switch is checked before constructing any processor client.
   if ((rawBody as Record<string, unknown>)?.kind === "school-frame" && (await schoolCheckoutAccess()) === "closed") {
     return NextResponse.json({error:"School checkout is not open yet. Send your design instead and we will follow up."},{status:409});
+  }
+  // Ordinary tax configuration must be independently verified before exposing a
+  // paid Checkout URL. Controlled Bill-only pilot returns above and does not depend on this gate.
+  if ((rawBody as Record<string, unknown>)?.kind === "school-frame" && !ordinaryTaxConfigured()) {
+    return NextResponse.json({error:"Checkout setup is not complete. Your saved design remains available."},{status:409});
   }
   // Initialize Stripe lazily; missing key degrades gracefully.
   let stripe: Stripe;
@@ -218,7 +224,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     let orderId:string, idempotencyKey:string;
     try {
       const track=coerceTrack(body.track);
-      const reservation=await reserveSchoolCheckout({rev,donationCents:schoolOffer.schoolDonationCents,giftCents,priceCents:schoolOffer.schoolPrice,shippingCents:season.flatShippingCents,anonId:track?.anonId??null,placement:track?.placement??null});
+      const reservation=await reserveSchoolCheckout({rev,donationCents:schoolOffer.schoolDonationCents,giftCents,priceCents:schoolOffer.schoolPrice,shippingCents:season.flatShippingCents,taxContract:ORDINARY_TAX_CONTRACT,anonId:track?.anonId??null,placement:track?.placement??null});
       if(reservation.sessionUrl)return await returnSchoolCheckoutUrl(school,reservation.sessionUrl);
       orderId=reservation.orderId;idempotencyKey=reservation.idempotencyKey;
       await recordEvent({kind:"checkout",anonId:track?.anonId,school,placement:track?.placement,orderId});
@@ -231,6 +237,11 @@ export async function POST(request: Request): Promise<NextResponse> {
       if (!await schoolCheckoutStillOpen(school)) return pausedCheckoutResponse();
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
+        // New guest Checkout collects a US shipping address; Stripe calculates tax on that basis.
+        automatic_tax: { enabled: true },
+        adaptive_pricing: { enabled: false },
+        // Retain existing owner-approved fixed-product promotions with optional gifts.
+        // A discounted gift itself is held by actual provider-line settlement validation.
         allow_promotion_codes: true,
         line_items: [
           {
@@ -241,6 +252,7 @@ export async function POST(request: Request): Promise<NextResponse> {
             price_data: {
               currency: schoolOffer.currency,
               unit_amount: schoolOffer.schoolPrice,
+              tax_behavior: "exclusive",
               product: schoolStripeProducts.frame,
             },
           },
@@ -249,6 +261,7 @@ export async function POST(request: Request): Promise<NextResponse> {
             price_data: {
               currency: schoolOffer.currency,
               unit_amount: season.flatShippingCents,
+              tax_behavior: "exclusive",
               product: schoolStripeProducts.shipping,
             },
           },
@@ -259,9 +272,13 @@ export async function POST(request: Request): Promise<NextResponse> {
                 price_data: {
                   currency: schoolOffer.currency,
                   unit_amount: giftCents,
+                  tax_behavior: "exclusive" as const,
                   product_data: {
                     name: `Gift to ${resolveSchoolKit(school)?.schoolName ?? school}`,
                     description: "Your extra gift. All of it goes to the school. Not tax-deductible.",
+                    // Verified Stripe category Cash Donation: optional money, no goods purchased in return.
+                    // Classification and registration must be confirmed before public checkout opens.
+                    tax_code: "txcd_90000001",
                   },
                 },
               }]
@@ -273,6 +290,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         cancel_url: school ? `${baseUrl}/s/${school}` : `${baseUrl}/lab/school`,
         metadata: {
           kind: "school-frame",
+          taxContract: ORDINARY_TAX_CONTRACT,
           orderId,
           // The exact proof being paid for: production refuses anything else.
           design: rev.code,

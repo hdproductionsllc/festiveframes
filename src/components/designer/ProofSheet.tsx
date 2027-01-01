@@ -188,6 +188,8 @@ export function ProofSheet({
 
         <p className="text-[13px] leading-snug text-[var(--ff-ink)]">{pilot?PILOT_PROOF_APPROVAL_STATEMENT:PROOF_APPROVAL_STATEMENT}</p>
 
+        {!pilot&&<p className="ff-micro mt-2">Applicable sales tax is calculated from your shipping address at checkout, before you pay.</p>}
+
         {error && (
           <p role="alert" className="mt-3 text-[13px] font-semibold text-[var(--ff-danger)]">
             {error}

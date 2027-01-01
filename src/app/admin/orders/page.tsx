@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin/session";
-import { listSchoolOrders, schoolOwedCents, type SchoolOrder } from "@/lib/school-designs/orders";
+import { listSchoolOrders, provisionalSchoolCreditCents, type SchoolOrder } from "@/lib/school-designs/orders";
 import { designCode } from "@/lib/school-designs/store";
 import { AdminShell, Empty, schoolName, StatusPill, Table, usd, when } from "@/components/admin/AdminShell";
 
@@ -15,7 +15,7 @@ export default async function AdminOrders() {
       {orders.length === 0 ? (
         <Empty>No orders yet. An order appears here the moment a parent starts checkout.</Empty>
       ) : (
-        <Table head={["Started", "Design", "School", "Status", "Paid", "To school", "Tries"]}>
+        <Table head={["Started", "Design", "School", "Status", "Paid", "Provisional credit", "Tries"]}>
           {orders.map((o) => (
             <tr key={o.orderId}>
               <td className="px-3 py-2 whitespace-nowrap">{when(o.createdAt)}</td>
@@ -34,11 +34,12 @@ export default async function AdminOrders() {
               <td className="px-3 py-2 whitespace-nowrap">
                 {o.paymentStatus === "no_payment_required" ? "$0 coupon" : usd(o.amountCents)}
                 <span className="block text-[12px] text-stone-500">{when(o.paidAt)}</span>
+                {o.tax&&<span className="block text-[12px] text-stone-500">Sales tax: {usd(o.tax.taxCents)} (excluded)</span>}
               </td>
               <td className="px-3 py-2">
-                {o.paymentStatus === "paid" && o.refundedAt === null ? usd(schoolOwedCents(o)) : "—"}
+                {provisionalSchoolCreditCents(o)===null ? (o.paymentStatus==="paid"&&o.refundedAt===null&&(o.taxRequired||o.tax)?"Finance review":"-") : usd(provisionalSchoolCreditCents(o))}
                 {o.giftCents > 0 && (
-                  <span className="block text-[12px] text-stone-500">incl. {usd(o.giftCents)} gift</span>
+                  <span className="block text-[12px] text-stone-500">{provisionalSchoolCreditCents(o)===null?"Gift selected:":"Incl. gift:"} {usd(o.giftCents)}</span>
                 )}
               </td>
               <td className="px-3 py-2">{o.attempts}</td>

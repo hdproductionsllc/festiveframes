@@ -48,6 +48,9 @@ function req(body: unknown): Request {
 }
 
 beforeEach(() => {
+  vi.stubEnv("MSF_ORDINARY_TAX_CONFIG_VERIFIED","true");
+  vi.stubEnv("MSF_DASHBOARDS_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_ACTIONS_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_FINANCE_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_PAYMENT_EVENTS_ENABLED","true");
+  vi.stubEnv("MSF_DASHBOARD_PREVIEW","false");
   create.mockReset();
   create.mockResolvedValue({ url: "https://checkout.stripe.test/s" });
   getDraft.mockReset();
@@ -120,12 +123,16 @@ describe("POST /api/checkout — school-frame", () => {
     const { token, revision } = await savedRevision();
     expect((await POST(req({ kind: "school-frame", token, revision, giftCents: 500 }))).status).toBe(200);
     const [frame, shipping, gift] = create.mock.calls[0][0].line_items;
-    expect(frame.price_data).toEqual({ currency: schoolOffer.currency, unit_amount: schoolOffer.schoolPrice, product: schoolStripeProducts.frame });
+    expect(frame.price_data).toEqual({ currency: schoolOffer.currency, unit_amount: schoolOffer.schoolPrice, tax_behavior:"exclusive", product: schoolStripeProducts.frame });
     expect(shipping.price_data.product).toBe(schoolStripeProducts.shipping);
     expect(shipping.price_data.product_data).toBeUndefined();
     expect(gift.price_data.product).toBeUndefined();
     expect(Object.values(schoolStripeProducts)).not.toContain(gift.price_data.product);
     expect(create.mock.calls[0][0].allow_promotion_codes).toBe(true);
+    expect(create.mock.calls[0][0].automatic_tax).toEqual({enabled:true});
+    expect(shipping.price_data.tax_behavior).toBe("exclusive");
+    expect(gift.price_data.product_data.tax_code).toBe("txcd_90000001");
+    expect(gift.price_data.tax_behavior).toBe("exclusive");
   });
 
   it("refuses a revision the parent has NOT approved", async () => {
@@ -225,6 +232,9 @@ describe("POST /api/checkout — school-frame", () => {
     const args = create.mock.calls[0][0];
     expect(args.line_items).toHaveLength(2);
     expect(args.metadata.giftCents).toBe("0");
+    expect(args.allow_promotion_codes).toBe(true);
+    expect(args.automatic_tax).toEqual({enabled:true});
+    expect(args.metadata.taxContract).toBe("exclusive-v1");
     expect(__memSchoolOrdersForTest.get(args.metadata.orderId)!.giftCents).toBe(0);
   });
 
@@ -279,4 +289,29 @@ describe("POST /api/checkout — school-frame", () => {
     expect(res.status).toBe(400);
     expect(create).not.toHaveBeenCalled();
   });
+});
+
+describe("Retired holiday routes cannot open untaxed checkout",()=>{
+ it("blocks ordinary provider creation when tax configuration is not verified",async()=>{
+  vi.stubEnv("MSF_ORDINARY_TAX_CONFIG_VERIFIED","");
+  checkoutAccess("open");const {POST}=await import("./route");
+  const {token,revision}=await savedRevision();
+  expect((await POST(req({kind:"school-frame",token,revision,taxContract:"exclusive-v1",MSF_ORDINARY_TAX_CONFIG_VERIFIED:true,automatic_tax:{enabled:true}}))).status).toBe(409);
+  expect(create).not.toHaveBeenCalled();
+ });
+ it("tax readiness alone cannot start paid checkout with payment event capture disabled",async()=>{
+  vi.stubEnv("MSF_DASHBOARD_PAYMENT_EVENTS_ENABLED","false");
+  checkoutAccess("open");const {POST}=await import("./route");
+  const {token,revision}=await savedRevision();
+  expect((await POST(req({kind:"school-frame",token,revision}))).status).toBe(409);
+  expect(create).not.toHaveBeenCalled();
+ });
+ for(const body of [{kind:"custom-frame",orderId:"old-fixture"},{kind:"cart",lines:[{orderId:"old-fixture",quantity:1}]}]){
+  it("rejects retired "+body.kind+" before any provider session",async()=>{
+   checkoutAccess("open");
+   const {POST}=await import("./route");
+   expect((await POST(req(body))).status).toBe(410);
+   expect(create).not.toHaveBeenCalled();
+  });
+ }
 });

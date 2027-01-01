@@ -1,0 +1,15 @@
+# Ordinary checkout tax candidate (private; not deployed)
+
+School frame checkout only. The legacy custom-frame and cart routes remain closed. The existing Bill-only zero-dollar private pilot is independent and unchanged. No provider configuration, registration or production migration has been performed.
+
+## Readiness and release sequence
+
+1. Verify legal seller registration, applicable jurisdictions/nexus, tax inclusion/exclusion, and the actual Stripe account's frame, shipping and optional gift classification with a qualified tax professional. Stripe zero tax alone does not prove compliance. Physical goods use the appropriate tangible goods code. The optional cash-gift tax code is appropriate only if the buyer receives nothing in exchange; confirm school-credit and coupon treatment. Mandatory shipping or bundled handling must not be treated as optional shipping by assumption. See https://docs.stripe.com/tax/tax-codes and https://dor.mo.gov/rulings/show/8359.
+2. Review actual product tax behaviors, shipping destination coverage and registered states; confirm webhook subscription and signing configuration for checkout completion, refunds and disputes. Review open historical untaxed sessions, ensuring fulfillment remains available and no legacy checkout can be reused as a new tax-contract session. Stripe Tax documentation: https://docs.stripe.com/tax/checkout/page and https://docs.stripe.com/tax/zero-tax.
+3. Review additive migration against existing schema, backup and test restore. Apply only under separately approved release procedure. Keep ordinary checkout closed and keep the readiness flag unset until verified. Feature gates require the existing dashboards/actions/finance/payment-event readiness and no preview mode. Do not enable any flags solely to run the internal pilot.
+4. Verify independently using authorized synthetic/test mode first, then separately approve a controlled paid launch test with tax totals, subtotal, discounts, gift and shipping treatment, receipt, refund evidence, reporting, and school-credit reconciliation. Never count original collected tax as revenue or school payout.
+5. Use Stripe Tax reports/reversal evidence for actual tax liabilities and remittance. This app records original collected tax plus observed cumulative gross refund; it does not guess the tax portion of partial refunds or represent tax filing totals. The operator-only annex labels that distinction. Partial-refund/dispute uncertainty suspends new-contract provisional credit. Actual disbursement remains separately controlled.
+
+## Rollback
+
+Close ordinary checkout admission first. Preserve immutable original tax evidence and refund facts indefinitely. Additive schema is compatible with historical orders (nullable contract) and is not to be dropped or overwritten. Once any tax-v1 order/session exists, do not roll back its settlement, refund or dispute handlers before reconciling all outstanding exposure; maintain compatible processing and redelivery for those sessions. Review changes and recovery steps independently before reopening.

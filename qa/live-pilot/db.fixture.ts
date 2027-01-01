@@ -31,7 +31,7 @@ test("actual isolated Postgres one-use invite, order binding, receipt claim and 
  try{
   const initial=await p.query("select count(*)::int n from information_schema.tables where table_schema='public'");expect(initial.rows[0].n).toBe(0);
   await ensureSchema();
-  for(const f of ["release_readonly_20261228.sql","release_checkout_candidate.sql","release_live_pilot_candidate.sql","release_internal_nonfundraising_candidate.sql"])await p.query(readFileSync("migrations/"+f,"utf8").replace(/^\uFEFF/,""));
+  for(const f of ["release_readonly_20261228.sql","release_checkout_candidate.sql","release_live_pilot_candidate.sql","release_internal_nonfundraising_candidate.sql","release_ordinary_tax_candidate.sql"])await p.query(readFileSync("migrations/"+f,"utf8").replace(/^\uFEFF/,""));
   const op=randomUUID(),invite=randomUUID(),school="msf-internal-test",token=randomBytes(32).toString("base64url"),placement="bill-live-pilot-abcd";
   ctx.operator=op;process.env.MSF_INTERNAL_PILOT_RECIPIENT=ctx.email;
   await p.query("INSERT INTO msf_portal_members(id,email,role,school_slug) VALUES($1,$2,'operator',NULL)",[op,ctx.email]);

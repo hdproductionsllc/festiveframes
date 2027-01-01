@@ -357,3 +357,14 @@ describe("payment makes the buyer a customer, and counts as 'paid'", () => {
     expect([...__memCustomersForTest.values()][0].marketingOptInAt).toBeNull();
   });
 });
+
+it("taxed ordinary payment records and displays subtotal, discount and sales tax separately",async()=>{
+ process.env.RESEND_API_KEY="re_test";process.env.MSF_ORDER_EMAIL="bill@fixture.invalid";
+ sent.length=0;keys.length=0;failWith=null;
+ const {order,session}=await paidOrder({metadata:{taxContract:"exclusive-v1"},session:{currency:"usd",mode:"payment",status:"complete",payment_intent:"pi_fixture",amount_subtotal:2995,amount_total:3232,payment_status:"paid",shipping_cost:null,total_details:{amount_discount:0,amount_shipping:0,amount_tax:237},automatic_tax:{enabled:true,status:"complete"},collected_information:{shipping_details:{address:{country:"US",state:"MO",postal_code:"63144"}}}}});
+ expect(await fulfillSchoolOrder(session)).toBe("sent");
+ expect(__memSchoolOrdersForTest.get(order.orderId)?.tax).toEqual({subtotalCents:2995,discountCents:0,taxCents:237});
+ const receipt=sent.find(m=>m.to==="parent@example.com");
+ expect(receipt?.text).toContain("Sales tax: $2.37");expect(receipt?.html).toContain("Sales tax: $2.37");expect(receipt?.text).toContain("Total: $32.32");
+ delete process.env.RESEND_API_KEY;delete process.env.MSF_ORDER_EMAIL;
+});

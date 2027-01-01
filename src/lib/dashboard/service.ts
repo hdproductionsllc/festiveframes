@@ -1,5 +1,6 @@
 import {PILOT_SCHOOL,intendedPilotEmail} from "@/lib/live-pilot/policy";
 import { createHash, randomUUID } from "node:crypto";
+import {taxRefundState} from "@/lib/school-designs/ordinary-tax";
 import type { PoolClient } from "pg";
 import type { Actor } from "./auth";
 import { portalPool, tx, uuid } from "./db";
@@ -14,7 +15,9 @@ const hash=(o:unknown)=>createHash("sha256").update(JSON.stringify(o)).digest("h
 type Q = Pick<PoolClient,"query">;
 // One row per order: verified delivery comes only from a reviewed independent fact, never production email.
 const orderFacts=`
- SELECT o.order_id,o.school_slug,o.customer_id,o.created_at,o.paid_at,o.refunded_at,o.amount_cents,o.payment_status,
+ SELECT o.order_id,o.school_slug,o.customer_id,o.created_at,o.paid_at,o.refunded_at,o.amount_cents,o.payment_status,o.subtotal_cents,o.discount_cents,o.tax_cents,
+ EXISTS(SELECT 1 FROM msf_checkout_intents i WHERE i.order_id=o.order_id AND i.tax_contract='exclusive-v1') AS tax_required,
+ (SELECT max(amount_cents) FROM msf_payment_facts WHERE order_id=o.order_id AND kind IN ('partial_refund','full_refund')) AS refunded_gross_cents,
  o.donation_cents,o.gift_cents,ag.agreement_id,agr.payout_days,
  d.id AS delivery_id,d.occurred_at AS delivered_at,coalesce(d.carrier,sh.carrier) AS carrier,coalesce(d.tracking_number,sh.tracking_number) AS tracking_number,
  coalesce((SELECT sum(i.donation_cents+i.gift_cents) FROM msf_order_items i WHERE i.order_id=o.order_id),0)::int AS contractual_cents,
@@ -28,10 +31,10 @@ const orderFacts=`
   WHERE order_id=o.order_id AND kind IN ('verified','revoked') ORDER BY created_at DESC,id DESC LIMIT 1) d ON EXISTS (SELECT 1 FROM msf_delivery_facts v WHERE v.id=d.id AND v.kind='verified')
  LEFT JOIN LATERAL(SELECT carrier,tracking_number FROM msf_shipments WHERE order_id=o.order_id ORDER BY recorded_at DESC LIMIT 1) sh ON true LEFT JOIN msf_payout_claims claim ON claim.order_id=o.order_id
 `;
-type Fact={order_id:string;school_slug:string|null;customer_id:string|null;created_at:Date;paid_at:Date|null;refunded_at:Date|null;amount_cents:number|null;payment_status:string;donation_cents:number;gift_cents:number;agreement_id:string|null;payout_days:number|null;delivery_id:string|null;delivered_at:Date|null;carrier:string|null;tracking_number:string|null;contractual_cents:number;dispute:string|null;refund_fact:boolean;allocated_batch:string|null;ledger_cents:number;status:string};
-function eligible(o:Fact){return !!(o.paid_at&&o.payment_status==="paid"&&(o.amount_cents??0)>0&&!o.refunded_at&&!o.refund_fact&&o.dispute!=="dispute_open"&&o.dispute!=="dispute_lost"&&o.agreement_id&&o.delivery_id&&o.contractual_cents>0&&o.contractual_cents<=Number(o.amount_cents)&&o.ledger_cents===o.contractual_cents);}
+type Fact={order_id:string;school_slug:string|null;customer_id:string|null;created_at:Date;paid_at:Date|null;refunded_at:Date|null;amount_cents:number|null;subtotal_cents:number|null;discount_cents:number|null;tax_cents:number|null;tax_required:boolean;refunded_gross_cents:number|null;payment_status:string;donation_cents:number;gift_cents:number;agreement_id:string|null;payout_days:number|null;delivery_id:string|null;delivered_at:Date|null;carrier:string|null;tracking_number:string|null;contractual_cents:number;dispute:string|null;refund_fact:boolean;allocated_batch:string|null;ledger_cents:number;status:string};
+function eligible(o:Fact){return !!(o.paid_at&&o.payment_status==="paid"&&(o.amount_cents??0)>0&&!o.refunded_at&&!o.refund_fact&&o.dispute!=="dispute_open"&&o.dispute!=="dispute_lost"&&o.agreement_id&&o.delivery_id&&o.contractual_cents>0&&(!o.tax_required||o.tax_cents!==null)&&o.contractual_cents<=Number(o.amount_cents)-(o.tax_cents??0)&&o.ledger_cents===o.contractual_cents);}
 function stage(o:Fact){return o.refunded_at||o.refund_fact?"Refund / finance review":o.dispute==="dispute_open"||o.dispute==="dispute_lost"?"Payment dispute":!o.paid_at?"Awaiting payment":!o.agreement_id?"Agreement not linked":!o.delivery_id?"Awaiting verified delivery":eligible(o)?"Delivered / eligible":"Finance review";}
-function displayOrder(o:Fact,buyer=false){return {orderId:o.order_id,school:o.school_slug,date:o.created_at,stage:stage(o),verifiedDelivery:o.delivered_at,verificationReference:o.delivery_id,eligibleCents:eligible(o)?o.contractual_cents:0,promisedCents:o.agreement_id?o.contractual_cents:null,agreementLinked:!!o.agreement_id,...(buyer?{carrier:o.carrier,tracking:o.tracking_number}:{}),allocated:!!o.allocated_batch};}
+function displayOrder(o:Fact,buyer=false,operator=false){return {orderId:o.order_id,school:o.school_slug,date:o.created_at,stage:stage(o),verifiedDelivery:o.delivered_at,verificationReference:o.delivery_id,eligibleCents:eligible(o)?o.contractual_cents:0,promisedCents:o.agreement_id?o.contractual_cents:null,agreementLinked:!!o.agreement_id,...(buyer||operator?{originalGrossCents:o.amount_cents,subtotalCents:o.subtotal_cents,discountCents:o.discount_cents,taxCents:o.tax_cents,refundedGrossCents:o.refunded_at?o.amount_cents:o.refunded_gross_cents,taxRefundState:taxRefundState(o.tax_cents,!!o.refunded_at,o.refunded_gross_cents)}:{}),...(buyer?{carrier:o.carrier,tracking:o.tracking_number}:{}),allocated:!!o.allocated_batch};}
 async function records(q:Q,where:string,args:unknown[]):Promise<Fact[]>{return (await q.query(orderFacts+" WHERE ("+where+") AND NOT EXISTS(SELECT 1 FROM msf_live_pilot_orders pilot WHERE pilot.ordinary_order_id=o.order_id) ORDER BY o.created_at DESC",args)).rows;}
 async function hold(q:Q,school:string){
  // Every recorded bank disbursement remains deducted; a pending or discrepant recipient report
@@ -55,14 +58,14 @@ export async function dashboard(a:Actor){
  const p=portalPool();
  const customer=a.customerId?(await records(p,"o.customer_id=$1",[a.customerId])).map(o=>displayOrder(o,true)):[];
  const schools=a.operatorId?(await p.query("SELECT school_slug FROM msf_school_agreements UNION SELECT school_slug FROM school_orders WHERE school_slug IS NOT NULL UNION SELECT school_slug FROM msf_portal_members WHERE role='booster' AND active=true AND school_slug IS NOT NULL ORDER BY school_slug")).rows.map(r=>r.school_slug as string):Object.keys(a.booster);
- const unassigned=a.operatorId?(await records(p,"o.school_slug IS NULL",[])).map(o=>displayOrder(o)):[];
+ const unassigned=a.operatorId?(await records(p,"o.school_slug IS NULL",[])).map(o=>displayOrder(o,false,true)):[];
  const schoolData=await Promise.all(schools.filter(school=>school!==PILOT_SCHOOL||!!a.operatorId&&a.email===intendedPilotEmail()).map(async school=>{
  const orders=await records(p,"o.school_slug=$1",[school]); const pilotOrders=a.operatorId?(await p.query("SELECT o.order_id,o.created_at,o.status,o.amount_cents,o.placement,p.receipt_state,p.completed_at FROM school_orders o JOIN msf_live_pilot_orders p ON p.ordinary_order_id=o.order_id WHERE o.school_slug=$1 AND ($1<>'msf-internal-test' OR EXISTS(SELECT 1 FROM msf_live_pilot_invites i WHERE i.id=p.invite_id AND i.operator_id=$2 AND i.email=$3)) ORDER BY o.created_at DESC",[school,a.operatorId,a.email])).rows:[]; const payouts=await payoutView(p,school,!!a.operatorId);
  const earned=orders.reduce((s,o)=>s+(eligible(o)?o.contractual_cents:0),0);
  const settled=payouts.filter(b=>b.state==="settled").reduce((s,b)=>s+b.amount_cents,0);
  const allocated=payouts.filter(b=>b.state==="prepared"||b.state==="reviewed").reduce((s,b)=>s+b.amount_cents,0);
  const needsReview=orders.some(o=>!o.agreement_id||o.allocated_batch&&!eligible(o));
- return {school,pilotOrders,reportRequests:(await p.query("SELECT period_start,created_at FROM msf_statement_requests WHERE school_slug=$1 ORDER BY period_start DESC",[school])).rows,orders:orders.map(o=>displayOrder(o)),deliveryQueue:a.operatorId?(await p.query("SELECT d.id,d.order_id,d.occurred_at,d.evidence_ref FROM msf_delivery_facts d JOIN school_orders o ON o.order_id=d.order_id WHERE o.school_slug=$1 AND d.kind='delivered' AND NOT EXISTS(SELECT 1 FROM msf_delivery_facts v WHERE v.confirms_id=d.id)",[school])).rows:[],agreements:(await p.query("SELECT id,version,donation_cents,payout_days,effective_at,approved_at FROM msf_school_agreements WHERE school_slug=$1 ORDER BY version DESC",[school])).rows,payouts,earnedCents:earned,settledCents:settled,allocatedCents:allocated,netCents:earned-settled-allocated,held:await hold(p,school)||needsReview};
+ return {school,pilotOrders,reportRequests:(await p.query("SELECT period_start,created_at FROM msf_statement_requests WHERE school_slug=$1 ORDER BY period_start DESC",[school])).rows,orders:orders.map(o=>displayOrder(o,false,!!a.operatorId)),deliveryQueue:a.operatorId?(await p.query("SELECT d.id,d.order_id,d.occurred_at,d.evidence_ref FROM msf_delivery_facts d JOIN school_orders o ON o.order_id=d.order_id WHERE o.school_slug=$1 AND d.kind='delivered' AND NOT EXISTS(SELECT 1 FROM msf_delivery_facts v WHERE v.confirms_id=d.id)",[school])).rows:[],agreements:(await p.query("SELECT id,version,donation_cents,payout_days,effective_at,approved_at FROM msf_school_agreements WHERE school_slug=$1 ORDER BY version DESC",[school])).rows,payouts,earnedCents:earned,settledCents:settled,allocatedCents:allocated,netCents:earned-settled-allocated,held:await hold(p,school)||needsReview};
  }));
  return {customer,unassigned,schools:schoolData,canOperate:!!a.operatorId,boosterSchools:Object.keys(a.booster)};
 }

@@ -44,7 +44,7 @@ export default async function AdminSchools({ searchParams }: { searchParams: Pro
   return (
     <AdminShell email={email} active="/admin/schools" title="Schools">
       <p className="mb-3 text-[13px] text-stone-600">
-        Paid-order provisional credits only; not earned or payable fundraising funds. Use the verified private portal and delivery ledger for reconciliation.
+        Paid-order provisional credits only; for new tax orders, collected tax and unresolved refund/dispute or insufficient pre-tax amounts are excluded. Not earned or payable fundraising funds. Use the verified private portal and delivery ledger for reconciliation.
       </p>
       <form method="get" className="mb-4 flex flex-wrap items-center gap-2 text-[13px] text-stone-700">
         <label htmlFor="placement">QR codes for placement</label>

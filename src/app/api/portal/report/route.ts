@@ -1,5 +1,6 @@
 import {PILOT_SCHOOL,intendedPilotEmail} from "@/lib/live-pilot/policy";
 import { NextResponse } from "next/server";
+import {taxRefundState} from "@/lib/school-designs/ordinary-tax";
 import { cookies } from "next/headers";
 import { actorFor, COOKIE } from "@/lib/dashboard/auth";
 import { portalEnabled, portalPool } from "@/lib/dashboard/db";
@@ -42,6 +43,12 @@ export async function GET(req:Request){
  const delta=credit.rows.reduce((n,r)=>n+Number(r.delta_cents),0);
  const paid=payout.rows.filter(r=>r.kind==="settled").reduce((n,r)=>n+Number(r.amount_cents),0);
  const rows:unknown[][]=[["MySchoolFrame financial statement",school,period,start,end,"End exclusive; amounts are integer USD cents"],["reporting","Quarterly by default, monthly upon request","Payout timing is governed by a signed agreement"],["opening net",Number(opening.rows[0].value)-Number(priorPaid.rows[0].value)],["period earned/adjustments",delta],["period recorded settlements",paid],["period ending net",Number(opening.rows[0].value)-Number(priorPaid.rows[0].value)+delta-paid],[],["credit event","order reference","delta cents","fact category","recorded at"],...credit.rows.map(r=>[r.id,r.order_id,r.delta_cents,r.source,new Date(r.created_at).toISOString()]),[],["payout event","payout reference","event","amount cents","recorded at","reported date","related event"],...payout.rows.map(r=>[r.id,r.batch_id,r.kind,r.amount_cents,new Date(r.occurred_at).toISOString(),r.on_date?iso(new Date(r.on_date)):"",r.kind.startsWith("adjudicated")?"":r.confirms_id])];
- if(a.operatorId)rows.push(...await pilotRows());
+ if(a.operatorId){
+  // Tax evidence is not a school payout field; no buyer details in this private operator-only annex.
+  // Refund amounts are cumulative Charge amounts; never sum multiple partial-refund snapshots.
+  const sales=await p.query("SELECT o.order_id,o.paid_at,o.amount_cents,o.subtotal_cents,o.discount_cents,o.tax_cents,o.refunded_at,(SELECT max(amount_cents) FROM msf_payment_facts WHERE order_id=o.order_id AND kind IN ('partial_refund','full_refund')) AS refunded_gross_cents FROM school_orders o WHERE o.school_slug=$1 AND o.paid_at >= $2::date AND o.paid_at < $3::date AND NOT o.controlled_test ORDER BY o.paid_at",args);
+  rows.push([],["ORIGINAL SALES / TAX EVIDENCE - OPERATOR ONLY - NOT SCHOOL CREDIT OR TAX RETURN"],["Refund observations are cumulative as of export, not a period tax reversal statement."],["order reference","paid at","subtotal cents","discount cents","original sales tax cents","original gross collected cents","observed cumulative gross refund cents","tax refund review state"],...sales.rows.map(r=>[r.order_id,new Date(r.paid_at).toISOString(),r.subtotal_cents,r.discount_cents,r.tax_cents,r.amount_cents,r.refunded_at?r.amount_cents:r.refunded_gross_cents,taxRefundState(r.tax_cents,!!r.refunded_at,r.refunded_gross_cents)]));
+  rows.push(...await pilotRows());
+ }
  return response(rows);
 }

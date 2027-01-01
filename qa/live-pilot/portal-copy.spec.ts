@@ -28,7 +28,7 @@ it("internal CSV has exact ordinary ID, zero cents and explicit no agreement/cre
  expect(mock.query).toHaveBeenCalledTimes(1);expect(mock.query.mock.calls[0][0]).toContain("msf_live_pilot_orders");expect(mock.query.mock.calls[0][1]).toContain(op);expect(mock.query.mock.calls[0][1]).toContain(email);
 });
 it("ordinary school quarterly financial CSV keeps agreement and finance labels",async()=>{
- const r=await csvReport(reportRequest("eureka-wildcats"));expect(r.status).toBe(200);const body=await r.text();expect(body).toContain("Payout timing is governed by a signed agreement");expect(body).toContain("period ending net");expect(mock.query).toHaveBeenCalledTimes(5);
+ const r=await csvReport(reportRequest("eureka-wildcats"));expect(r.status).toBe(200);const body=await r.text();expect(body).toContain("Payout timing is governed by a signed agreement");expect(body).toContain("period ending net");expect(body).toContain("ORIGINAL SALES / TAX EVIDENCE - OPERATOR ONLY - NOT SCHOOL CREDIT OR TAX RETURN");expect(body).not.toContain(email);expect(mock.query).toHaveBeenCalledTimes(6);
 });
 it("other operator cannot obtain an internal CSV",async()=>{mock.actor.mockResolvedValue({...authorized,email:"other@fixture.invalid"});expect((await csvReport(reportRequest("msf-internal-test"))).status).toBe(403);expect(mock.query).not.toHaveBeenCalled();});
 const page=async(orderId=id,sessionId=session)=>renderToStaticMarkup(await ThanksPage({searchParams:Promise.resolve({order:orderId,session_id:sessionId})}));

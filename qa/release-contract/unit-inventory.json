@@ -180,8 +180,8 @@
     "sha256": "4cab18e4b0295f64fb85821e202104ff8ae98b12174bef5841574aca2da683ef"
   },
   "src/lib/order/fulfill-school.test.ts": {
-    "count": 20,
-    "sha256": "8548999dd1f18e2663dcd48a2a144013b8ae7bbf8b90e7f02d4b74e411a04aa8"
+    "count": 21,
+    "sha256": "b0b719638e5cd9db4b678fb9a031750bb1613a917189696ba637018f81879bc7"
   },
   "src/lib/order/fulfill.test.ts": {
     "count": 1,
@@ -420,8 +420,8 @@
     "sha256": "d33d7009b4b21d50046334cef1a15834a3612034ea59f0f670285f4a415c9844"
   },
   "src/app/api/checkout/route.test.ts": {
-    "count": 14,
-    "sha256": "a6c28a70eed9c72e0b643b98159b4963835a00baa45843873d13f0ec57929d34"
+    "count": 18,
+    "sha256": "259387e3e41e9ef547a392358a924eac8b5c19dc8fe77a62ccd72b2f2b5704c9"
   },
   "src/app/portal/demo/fixtures.test.ts": {
     "count": 6,
@@ -466,5 +466,9 @@
   "src/app/api/admin/qr/[school]/[placement]/route.test.ts": {
     "count": 4,
     "sha256": "a4c893efe985c0c2c0afd4a10b332673c629253153533be2052984eee1765be7"
+  },
+  "src/lib/school-designs/ordinary-tax.test.ts": {
+    "count": 24,
+    "sha256": "419da77e3ea46d125424dcef7462974f5fc96ac13af4a2880a330a0eae064b7e"
   }
 }

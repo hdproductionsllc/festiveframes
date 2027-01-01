@@ -138,6 +138,9 @@ export interface OrderFacts {
   paymentStatus: string | null;
   /** Discount Stripe applied (a promotion code), in cents. */
   discountCents: number;
+  /** Exclusive automatic sales tax shown separately from the original order charge. */
+  subtotalCents?: number;
+  taxCents?: number;
   /** The school slug the frame is for, when it is a school frame. */
   school: string | null;
   /** The per-frame donation promised to that school, in cents. */
@@ -184,6 +187,8 @@ function orderFactLines(o: ProductionOrderInput): Array<{ label: string; value: 
   if (f.school && (f.giftCents ?? 0) > 0) {
     out.push({ label: "Parent's gift", value: `${usd(f.giftCents!)} to the school, passed on in full` });
   }
+  if (f.subtotalCents !== undefined) out.push({label:"Subtotal (including separately stated shipping)",value:usd(f.subtotalCents)});
+  if (f.taxCents !== undefined) out.push({label:"Sales tax",value:usd(f.taxCents)});
   if (f.discountCents > 0) out.push({ label: "Discount", value: `${usd(f.discountCents)} (promotion code)` });
   if (f.artwork) out.push({ label: "Artwork", value: f.artwork.line, alarm: f.artwork.unattested });
   if (f.approval) out.push({ label: "Proof approved", value: f.approval });
@@ -381,6 +386,11 @@ function customerText(o: ProductionOrderInput): string {
     `designed is attached to this email.`,
     ``,
     `Order: ${o.orderRef ?? o.orderId}`,
+    ...(o.order?.taxCents !== undefined ? [
+      `Subtotal (including shipping): ${usd(o.order.subtotalCents!)}`,
+      `Discount: -${usd(o.order.discountCents)}`,
+      `Sales tax: ${usd(o.order.taxCents)}`,
+    ] : []),
     `Total: ${usd(o.amountTotalCents)}`,
     ``,
     `Ship to:`,
@@ -419,6 +429,7 @@ function customerHtml(o: ProductionOrderInput): string {
       license-plate frame you designed:
     </p>
     ${proofImg}
+    ${o.order?.taxCents !== undefined ? `<p>Subtotal (including shipping): ${usd(o.order.subtotalCents!)}<br>Discount: -${usd(o.order.discountCents)}<br>Sales tax: ${usd(o.order.taxCents)}</p>` : ""}
     <p style="margin:0 0 4px;padding-left:12px;border-left:5px solid ${BLUE};color:${INK};font-size:14px;"><strong>Order:</strong> ${esc(o.orderRef ?? o.orderId)} · <strong>Total:</strong> ${usd(o.amountTotalCents)}</p>
     <div style="margin:16px 0 0;padding:14px 16px;background:${PAGE};border:3px solid ${INK};border-radius:14px;box-shadow:${SHADOW};">${shippingBlock(o.shippingLines)}</div>
     ${brand === "myschoolframe" && giftThanks(o) ? `<p style="margin:16px 0 0;color:${INK};font-size:14px;line-height:1.6;font-weight:bold;">${esc(giftThanks(o))}</p>` : ""}

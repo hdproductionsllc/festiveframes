@@ -94,6 +94,7 @@ export function orderFacts(session: Stripe.Checkout.Session): OrderFacts {
   return {
     paymentStatus: session.payment_status ?? null,
     discountCents: session.total_details?.amount_discount ?? 0,
+    ...(session.metadata?.taxContract === "exclusive-v1" ? {subtotalCents:session.amount_subtotal??undefined,taxCents:session.total_details?.amount_tax??undefined}:{}),
     school: meta.school || null,
     donationCents: Number.isFinite(donation) && donation > 0 ? donation : 0,
     giftCents: Number.isFinite(gift) && gift > 0 ? gift : 0,

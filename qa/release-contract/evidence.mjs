@@ -6,7 +6,7 @@ const OPTIONAL_UNIT_RENDERS=[
   ["src/lib/utils/pilot-samples.test.ts","pilot sample set renders Bill's six frames per pilot school to PILOT_SAMPLES_DIR"],
 ];
 export const REQUIRED_RISKS=["RISK-01:","RISK-02:","RISK-03:","RISK-04:","RISK-09:","RISK-10:","AVAILABILITY-RISK-11:","WEBHOOK-01:","WEBHOOK-02:","WEBHOOK-RISK-07:","WEBHOOK-RISK-08:"];
-export const REQUIRED_POSTGRES=["DB-01:","DB-02:","DB-RISK-05:","DB-RISK-06:","DB-03:","DB-04:","DB-LIFECYCLE-01:","DB-RISK-12:","DB-LIFECYCLE-02:","DB-END-TO-END-01:"];
+export const REQUIRED_POSTGRES=["DB-01:","DB-02:","DB-RISK-05:","DB-RISK-06:","DB-03:","DB-04:","DB-LIFECYCLE-01:","DB-RISK-12:","DB-LIFECYCLE-02:","DB-END-TO-END-01:","DB-TAX-CAP:","DB-TAX-GIFT:"];
 export const REQUIRED_HTTP=[
  "QR decode: generated QR image points to exact local school builder, not preview",
  "Unknown school route must not display another school's builder",

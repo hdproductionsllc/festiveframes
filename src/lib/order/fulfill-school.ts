@@ -26,6 +26,7 @@ import { pilotForOrdinaryOrder } from "@/lib/live-pilot/store";
 import { settleLivePilot } from "@/lib/live-pilot/settle";
 import { getStripe } from "@/lib/stripe";
 import { matchesSchoolCheckoutSession } from "@/lib/school-designs/checkout-intent";
+import { ORDINARY_TAX_CONTRACT, ordinaryTaxAmounts } from "@/lib/school-designs/ordinary-tax";
 
 import {
   claimSchoolOrder,
@@ -81,11 +82,18 @@ export async function fulfillSchoolOrder(session: Stripe.Checkout.Session): Prom
     if(!controlled||controlled.order.id!==meta.pilotOrderId)return "held";
     return await settleLivePilot(getStripe(),session)?"held":"failed";
   }
+  const tax=meta.taxContract===ORDINARY_TAX_CONTRACT ? ordinaryTaxAmounts(session) : null;
+  if(meta.taxContract===ORDINARY_TAX_CONTRACT&&!tax)return "held";
+  if(tax&&order.status!=="awaiting_payment"&&(order.tax?.subtotalCents!==tax.subtotalCents||order.tax?.discountCents!==tax.discountCents||order.tax?.taxCents!==tax.taxCents||order.amountCents!==session.amount_total)){
+    await alert("Original recorded payment/tax amounts conflict with processor evidence. Manual reconciliation required; no new production.");
+    return "failed";
+  }
   if (order.status === "awaiting_payment") {
     await recordSchoolOrderPayment(orderId, {
       sessionId: session.id,
       paymentStatus: session.payment_status ?? "unknown",
       amountCents: session.amount_total ?? 0,
+      ...(tax?{tax}:{}),
     });
     await recordEvent({ kind: "paid", anonId: order.anonId, school: order.school, placement: order.placement, orderId });
     try {

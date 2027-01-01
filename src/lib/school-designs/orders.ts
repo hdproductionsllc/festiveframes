@@ -38,6 +38,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { randomUUID } from "node:crypto";
+import { validStoredTax, type OrdinaryTax } from "./ordinary-tax";
 import { ensureSchema, getPool, storageMode } from "./db";
 
 export type SchoolOrderStatus = "awaiting_payment" | "paid" | "sent" | "held";
@@ -58,6 +59,10 @@ export interface SchoolOrder {
   /** Stripe's word: "paid", or "no_payment_required" for a 100%-off code. */
   paymentStatus: string | null;
   amountCents: number | null;
+  /** Original provider-calculated figures; null for legacy/controlled orders. */
+  tax?: OrdinaryTax | null;
+  taxRequired?: boolean;
+  refundReview?: boolean;
   attempts: number;
   lastError: string | null;
   createdAt: number;
@@ -98,6 +103,9 @@ function fromRow(r: Record<string, unknown>): SchoolOrder {
     sessionId: (r.session_id as string | null) ?? null,
     paymentStatus: (r.payment_status as string | null) ?? null,
     amountCents: r.amount_cents == null ? null : Number(r.amount_cents),
+    tax: r.tax_cents == null ? null : {subtotalCents:Number(r.subtotal_cents),discountCents:Number(r.discount_cents),taxCents:Number(r.tax_cents)},
+    taxRequired:r.tax_required===true,
+    refundReview:r.refund_review===true,
     attempts: Number(r.attempts ?? 0),
     lastError: (r.last_error as string | null) ?? null,
     createdAt: ms(r.created_at) ?? 0,
@@ -187,9 +195,10 @@ export async function getSchoolOrder(orderId: string): Promise<SchoolOrder | nul
  */
 export async function recordSchoolOrderPayment(
   orderId: string,
-  p: { sessionId: string; paymentStatus: string; amountCents: number },
+  p: { sessionId: string; paymentStatus: string; amountCents: number; tax?: OrdinaryTax | null },
 ): Promise<void> {
   if (!p.sessionId || !Number.isSafeInteger(p.amountCents) || (p.paymentStatus === "paid" ? p.amountCents <= 0 : p.paymentStatus !== "no_payment_required" || p.amountCents !== 0)) throw new Error("Invalid settled payment fact");
+  if(p.tax&&!validStoredTax(p.tax,p.amountCents))throw new Error("Invalid exclusive tax breakdown");
   const mode = storageMode();
   if (mode === "unavailable") unavailable();
   if (mode === "memory") {
@@ -201,18 +210,27 @@ export async function recordSchoolOrderPayment(
         sessionId: p.sessionId,
         paymentStatus: p.paymentStatus,
         amountCents: p.amountCents,
+        ...(p.tax ? {tax:p.tax}:{}),
         paidAt: Date.now(),
       });
     }
     return;
   }
   await ensureSchema();
-  await getPool().query(
+  const result=await getPool().query(
     `UPDATE school_orders
-        SET status = 'paid', session_id = $2, payment_status = $3, amount_cents = $4, paid_at = now()
-      WHERE order_id = $1 AND NOT controlled_test AND status = 'awaiting_payment' AND (session_id IS NULL OR session_id=$2)`,
-    [orderId, p.sessionId, p.paymentStatus, p.amountCents],
+        SET status = 'paid', session_id = $2, payment_status = $3, amount_cents = $4, paid_at = now(),
+            subtotal_cents=$5, discount_cents=$6, tax_cents=$7
+      WHERE order_id = $1 AND NOT controlled_test AND status = 'awaiting_payment' AND (session_id IS NULL OR session_id=$2)
+        AND (($7::int IS NOT NULL)=EXISTS(SELECT 1 FROM msf_checkout_intents i WHERE i.order_id=$1 AND i.tax_contract='exclusive-v1'))`,
+    [orderId, p.sessionId, p.paymentStatus, p.amountCents, p.tax?.subtotalCents??null, p.tax?.discountCents??null, p.tax?.taxCents??null],
   );
+  if(p.tax&&!result.rowCount){
+    const old=await getSchoolOrder(orderId);
+    if(old?.sessionId!==p.sessionId||old.paymentStatus!==p.paymentStatus||old.amountCents!==p.amountCents||
+       old.tax?.subtotalCents!==p.tax.subtotalCents||old.tax?.discountCents!==p.tax.discountCents||old.tax?.taxCents!==p.tax.taxCents)
+      throw new Error("Conflicting settled tax/payment fact");
+  }
 }
 
 /**
@@ -363,19 +381,27 @@ export function schoolOwedCents(o: Pick<SchoolOrder, "donationCents" | "giftCent
   return o.donationCents + o.giftCents;
 }
 
+/** Admin-only provisional credit is never distributable tax or a partial-refund guess.
+ * Preserve historical pre-tax behavior, but exclude new tax orders with missing or disputed evidence. */
+export function provisionalSchoolCreditCents(o:SchoolOrder):number|null {
+  if(!counts(o))return null;
+  const owed=schoolOwedCents(o);
+  if((o.taxRequired||o.tax)&&(!o.tax||o.refundReview||o.amountCents===null||!validStoredTax(o.tax,o.amountCents)||owed>o.amountCents-o.tax.taxCents))return null;
+  return owed;
+}
 function fold(school: string, orders: SchoolOrder[]): SchoolTotals {
   const cut = Date.now() - DAY30_MS;
   const t: SchoolTotals = { school, frames: 0, raisedCents: 0, giftsCents: 0, frames30d: 0, raised30dCents: 0, firstAt: null, lastAt: null };
   for (const o of orders) {
     if (!counts(o)) continue;
     const at = o.paidAt!;
-    const owed = schoolOwedCents(o);
+    const owed = provisionalSchoolCreditCents(o);
     t.frames += 1;
-    t.raisedCents += owed;
-    t.giftsCents += o.giftCents;
+    t.raisedCents += owed??0;
+    t.giftsCents += owed===null?0:o.giftCents;
     if (at >= cut) {
       t.frames30d += 1;
-      t.raised30dCents += owed;
+      t.raised30dCents += owed??0;
     }
     if (t.firstAt === null || at < t.firstAt) t.firstAt = at;
     if (t.lastAt === null || at > t.lastAt) t.lastAt = at;
@@ -416,7 +442,11 @@ export async function listSchoolOrders(o: { limit?: number } = {}): Promise<Scho
     return [...memOrders.values()].map(strip).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit);
   }
   await ensureSchema();
-  const res = await getPool().query(`SELECT * FROM school_orders WHERE NOT EXISTS(SELECT 1 FROM msf_live_pilot_orders t WHERE t.ordinary_order_id=school_orders.order_id) ORDER BY created_at DESC LIMIT $1`, [limit]);
+  const res = await getPool().query(`SELECT o.*,
+      EXISTS(SELECT 1 FROM msf_checkout_intents i WHERE i.order_id=o.order_id AND i.tax_contract='exclusive-v1') AS tax_required,
+      (EXISTS(SELECT 1 FROM msf_payment_facts f WHERE f.order_id=o.order_id AND f.kind IN ('partial_refund','full_refund'))
+       OR COALESCE((SELECT f.kind FROM msf_payment_facts f WHERE f.order_id=o.order_id AND f.kind LIKE 'dispute_%' ORDER BY f.occurred_at DESC,f.created_at DESC LIMIT 1),'') IN ('dispute_open','dispute_lost')) AS refund_review
+      FROM school_orders o WHERE NOT o.controlled_test AND NOT EXISTS(SELECT 1 FROM msf_live_pilot_orders t WHERE t.ordinary_order_id=o.order_id) ORDER BY o.created_at DESC LIMIT $1`, [limit]);
   return res.rows.map(fromRow);
 }
 

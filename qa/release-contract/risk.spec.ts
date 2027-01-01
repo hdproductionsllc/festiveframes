@@ -10,6 +10,9 @@ vi.mock("@/lib/school-checkout-access", () => ({ schoolCheckoutAccess: async () 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
 const school = "marquette-mustangs";
 beforeEach(() => {
+  vi.stubEnv("MSF_ORDINARY_TAX_CONFIG_VERIFIED","true");
+  vi.stubEnv("MSF_DASHBOARDS_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_ACTIONS_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_FINANCE_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_PAYMENT_EVENTS_ENABLED","true");
+  vi.stubEnv("MSF_DASHBOARD_PREVIEW","false");
   state.allow=false;
   create.mockReset().mockImplementation(async (_args, options) => ({ id: options?.idempotencyKey || randomUUID(), url: "https://checkout.fixture.invalid/" + (options?.idempotencyKey || randomUUID()) }));
 });

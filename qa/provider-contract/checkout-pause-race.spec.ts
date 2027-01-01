@@ -23,6 +23,9 @@ const url="https://checkout.fixture.invalid/session";
 const reserved={orderId:"fixture-order",sessionUrl:null,idempotencyKey:"fixture-order-key"};
 const provider={id:"fixture-session",url,livemode:false};
 beforeEach(()=>{
+  vi.stubEnv("MSF_ORDINARY_TAX_CONFIG_VERIFIED","true");
+  vi.stubEnv("MSF_DASHBOARDS_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_ACTIONS_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_FINANCE_ENABLED","true");vi.stubEnv("MSF_DASHBOARD_PAYMENT_EVENTS_ENABLED","true");
+  vi.stubEnv("MSF_DASHBOARD_PREVIEW","false");
   state.campaign=true;state.access="open";state.campaignReadError=false;state.accessReadError=false;state.create.mockReset().mockResolvedValue(provider);
   state.bind.mockReset().mockResolvedValue(undefined);state.record.mockReset().mockResolvedValue(undefined);
   state.reserve.mockReset().mockResolvedValue(reserved);
@@ -52,6 +55,8 @@ test("unchanged approved checkout returns hosted URL, fixed current product line
   const [args,options]=state.create.mock.calls[0];
   expect(options.idempotencyKey).toBe("fixture-order-key");
   expect(args.allow_promotion_codes).toBe(true);
+  expect(args.automatic_tax).toEqual({enabled:true});
+  expect(args.line_items.every((l:{price_data:{tax_behavior:string}})=>l.price_data.tax_behavior==="exclusive")).toBe(true);
   expect(args.line_items.map((l:{price_data:{unit_amount:number}})=>l.price_data.unit_amount)).toEqual([2495,500,500]);
   expect(args.line_items[0].price_data.product).toBe("msf_frame");expect(args.line_items[1].price_data.product).toBe("msf_shipping");
   expect(args.line_items[2].price_data).not.toHaveProperty("product");expect(args.line_items[2].price_data.product_data.name).toMatch(/^Gift to /);

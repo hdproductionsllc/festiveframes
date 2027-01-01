@@ -18,9 +18,10 @@ import { getStripe } from "@/lib/stripe";
 import { PILOT_KIND } from "@/lib/live-pilot/policy";
 import { settleLivePilot } from "@/lib/live-pilot/settle";
 import { stripeLiveMode, matchesSchoolCheckoutSession } from "@/lib/school-designs/checkout-intent";
+import {ORDINARY_TAX_CONTRACT,validTaxRefund} from "@/lib/school-designs/ordinary-tax";
 import { fulfillOrder, fulfillCart, type FulfillResult } from "@/lib/order/fulfill";
 import { fulfillSchoolOrder, type SchoolFulfillResult } from "@/lib/order/fulfill-school";
-import { recordProcessorFact } from "@/lib/dashboard/processor";
+import { recordProcessorFact, recordOrdinaryTaxProcessorFact } from "@/lib/dashboard/processor";
 import { portalActionsEnabled } from "@/lib/dashboard/db";
 const msfProcessorEventsEnabled=()=>portalActionsEnabled()&&process.env.MSF_DASHBOARD_PAYMENT_EVENTS_ENABLED === "true";
 import { markSchoolOrderRefunded } from "@/lib/school-designs/orders";
@@ -69,7 +70,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return handleRefund(stripe, event.data.object as Stripe.Charge, event);
   }
 
-  if (msfProcessorEventsEnabled() && (event.type === "charge.dispute.created" || event.type === "charge.dispute.closed")) { return handleDispute(stripe,event); }
+  if (event.type === "charge.dispute.created" || event.type === "charge.dispute.closed") { return handleDispute(stripe,event); }
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
     const metadata = session.metadata ?? {};
@@ -113,9 +114,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     // fulfill-school). Its own path since 2026-09-25 — it never reads a draft.
     if (metadata.kind === "school-frame" && metadata.orderId) {
       try {
-        const full = await stripe.checkout.sessions.retrieve(session.id, {
-          expand: ["collected_information.shipping_details"],
-        });
+        // collected_information.shipping_details is embedded on the Checkout Session.
+        // For new tax orders, never request an undocumented expansion of that object.
+        const full = metadata.taxContract===ORDINARY_TAX_CONTRACT
+          ? await stripe.checkout.sessions.retrieve(session.id)
+          : await stripe.checkout.sessions.retrieve(session.id,{expand:["collected_information.shipping_details"]});
         if(full.livemode!==mode||full.id!==session.id||full.payment_status!=="paid"&&full.payment_status!=="no_payment_required"||!await matchesSchoolCheckoutSession(full))return redeliver();
         const result = await fulfillSchoolOrder(full);
         console.log(`[stripe-webhook] school order ${metadata.orderId} via webhook: ${result}`);
@@ -222,10 +225,8 @@ function redeliver(): NextResponse {
  */
 async function handleRefund(stripe: Stripe, charge: Stripe.Charge, event: Stripe.Event): Promise<NextResponse> {
   const ok = NextResponse.json({ received: true }, { status: 200 });
-  if (!charge.refunded && !msfProcessorEventsEnabled()) {
-    console.log(`[stripe-webhook] charge ${charge.id} partly refunded; the school ledger is unchanged.`);
-    return ok;
-  }
+  // We cannot skip lookup just because finance actions are paused: a paid tax
+  // contract may have been created earlier. Resolve its bound identity before deciding.
   const paymentIntent =
     typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
   if (!paymentIntent) return ok;
@@ -245,8 +246,18 @@ async function handleRefund(stripe: Stripe, charge: Stripe.Charge, event: Stripe
   // the refund before the purchase (review 2026-09-25, #7). A storage failure asks
   // Stripe to redeliver; the mark is idempotent.
   try {
+    // Ordinary tax settlements require the same full collected shipping details as
+    // the completed event, even when Charge lookup only returned a shallow session.
+    if(session?.metadata?.taxContract===ORDINARY_TAX_CONTRACT){
+      const originalId=session.id;
+      session=await stripe.checkout.sessions.retrieve(originalId);
+      if(session.id!==originalId||(typeof session.payment_intent==="string"?session.payment_intent:session.payment_intent?.id)!==paymentIntent||!validTaxRefund(session.amount_total,charge.amount_refunded,charge.refunded))return redeliver();
+    }
+    const taxContract=session?.metadata?.taxContract===ORDINARY_TAX_CONTRACT;
+    if(!taxContract&&!charge.refunded&&!msfProcessorEventsEnabled())return ok; // legacy behavior
     if(!session||!await matchesSchoolCheckoutSession(session))return redeliver();
-    if(msfProcessorEventsEnabled()) await recordProcessorFact(metadata.orderId,event.id,charge.refunded?"full_refund":"partial_refund",charge.amount_refunded,event.created);
+    if(taxContract)await recordOrdinaryTaxProcessorFact(metadata.orderId,event.id,charge.refunded?"full_refund":"partial_refund",charge.amount_refunded,event.created);
+    else if(msfProcessorEventsEnabled())await recordProcessorFact(metadata.orderId,event.id,charge.refunded?"full_refund":"partial_refund",charge.amount_refunded,event.created);
     if(!charge.refunded)return ok;
     const marked = await markSchoolOrderRefunded(metadata.orderId);
     console.log(
@@ -266,11 +277,19 @@ async function handleDispute(stripe:Stripe,event:Stripe.Event):Promise<NextRespo
  const pi=typeof d.payment_intent==="string"?d.payment_intent:d.payment_intent?.id;
  if(!pi)return NextResponse.json({received:true});
  try{
- const s=(await stripe.checkout.sessions.list({payment_intent:pi,limit:1})).data[0];
+ let s=(await stripe.checkout.sessions.list({payment_intent:pi,limit:1})).data[0];
  if(s?.metadata?.kind!=="school-frame"||!s.metadata.orderId)return NextResponse.json({received:true});
+ if(s.metadata.taxContract===ORDINARY_TAX_CONTRACT){
+   const originalId=s.id;
+   s=await stripe.checkout.sessions.retrieve(originalId);
+   if(s.id!==originalId||(typeof s.payment_intent==="string"?s.payment_intent:s.payment_intent?.id)!==pi)return redeliver();
+ }
+ const taxContract=s.metadata?.taxContract===ORDINARY_TAX_CONTRACT;
+ if(!taxContract&&!msfProcessorEventsEnabled())return NextResponse.json({received:true});
  if(!await matchesSchoolCheckoutSession(s))return redeliver();
  const kind=d.status==="won"?"dispute_won":d.status==="lost"?"dispute_lost":"dispute_open";
- await recordProcessorFact(s.metadata.orderId,event.id,kind,d.amount,event.created);
+ if(taxContract)await recordOrdinaryTaxProcessorFact(s.metadata!.orderId,event.id,kind,d.amount,event.created);
+ else await recordProcessorFact(s.metadata!.orderId,event.id,kind,d.amount,event.created);
  return NextResponse.json({received:true});
  }catch{return redeliver();}
 }
