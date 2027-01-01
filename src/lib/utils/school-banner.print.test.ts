@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
 import type { SKRSContext2D } from "@napi-rs/canvas";
 import { writeFileSync } from "node:fs";
+import { registerNodeFonts, registeredFamilies } from "./node-fonts";
 import {
   drawSchoolFrame,
   schoolCanvasSize,
@@ -48,7 +49,11 @@ function personalized(): SchoolDesign {
 
 describe("the promoted school name in the print render", () => {
   it("draws the full name inside the top strip without clipping it", () => {
+    // The browser loads the bundled banner face; node canvas must use it too.
+    registerNodeFonts();
     const design = personalized();
+    const face = (design.sections.top?.text?.fontFamily ?? "").split(",")[0].replace(/[\x27\x22]/g, "").trim();
+    expect(registeredFamilies(), "bundled banner face must be registered").toContain(face);
     const { width: W, height: H } = schoolCanvasSize(SCHOOL_FRAME_CONFIG, 150);
     const canvas = createCanvas(W, H);
     const ctx = canvas.getContext("2d") as unknown as CanvasRenderingContext2D;
